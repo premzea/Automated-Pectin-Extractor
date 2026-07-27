@@ -208,9 +208,8 @@ SampleAverager condAvg(10, 100);
 #define ONE_WIRE_BUS1 A2
 #define ONE_WIRE_BUS2 A3
 
-OneWire oneWire(ONE_WIRE_BUS_1);
-OneWire oneWire(ONE_WIRE_BUS_2);
-
+OneWire oneWire1(ONE_WIRE_BUS1);
+OneWire oneWire2(ONE_WIRE_BUS2);
 DallasTemperature sensor1(&oneWire1);
 DallasTemperature sensor2(&oneWire2);
 
@@ -271,8 +270,6 @@ void setup() {
 
   pinMode(CondReader, INPUT);
   pinMode(pHReader, INPUT);
-  pinMode(heaterTempSensor, INPUT);
-  pinMode(coolerTempSensor, INPUT);
 
   digitalWrite(bigPumpIN1, LOW);
   digitalWrite(bigPumpIN2, LOW);
@@ -308,10 +305,8 @@ void readAndControlPH() {
   } else {
     digitalWrite(acidPumpIN, LOW);
     if (!pHMeterRemoved) { // no veo la necesidad de este if ********
-      pHMeterRemoved = true; // mark that the target pH has been reached and held
       tPHRemovedAt = millis();
       Serial.println("STATUS,ph_meter_remove_now");
-      lastpH = NAN;
     }
   }
 }
@@ -324,6 +319,8 @@ void readReactorT() {
   }
 }
 
+
+
 // --- Heater-side jacket temperature + heater PWM control ----------------
 void readHeaterT() { // el DS18B20 es un sensor digital, pero esta conectado a un pin Analogo. TO DO: define analog pin as digital **************************************************
   sensor1.requestTemperatures();
@@ -331,13 +328,13 @@ void readHeaterT() { // el DS18B20 es un sensor digital, pero esta conectado a u
   if (heaterTAvg.dataReady) {
     // TODO: replace with your thermistor's actual Steinhart-Hart / linear
     // calibration. Placeholder linear mapping assuming a 0-1023 -> 0-100C sensor.
-    lastHeaterT = (heaterTAvg.average / 1023.0) * 100.0;
+    lastHeaterT = heaterTAvg.average;
   }
 }
 
 void readCoolerT() { // el DS18B20 es un sensor digital, pero esta conectado a un pin Analogo. TO DO: define analog pin as digital **************************************************
   sensor2.requestTemperatures();
-  coolerTAvg.update(analogRead(sensor2.getTempCByIndex(0)));
+  coolerTAvg.update((sensor2.getTempCByIndex(0)));
   if (coolerTAvg.dataReady) {
     lastCoolerT = (coolerTAvg.average / 1023.0) * 100.0; // TODO: calibrate
   }
@@ -353,7 +350,7 @@ void controlHeater() {
 
   if (lastHeaterT < (heaterTreq - 5)) {
     float denom = (maxHeaterT - lastHeaterT);
-    if (denom < 1) denom = 1; // guard against divide-by-zero near max heater temp
+    if (denom < 0.1) denom = 0.1; // guard against divide-by-zero near max heater temp
     int intensity = (int)(((heaterTreq - lastHeaterT) / denom) * 255);
     intensity = constrain(intensity, 0, 255);
     analogWrite(heater, intensity);
@@ -364,8 +361,7 @@ void controlHeater() {
 // Replaces the old delay()-based "turn pump on for computed duration" logic
 // with a TimedAction: start it once, then just check isDone() every loop().
 void controlJacketFeed() {
-  if (isnan(lastReactorT)) return; //Solo primera decima de segundo, no?
-
+  if (isnan(lastReactorT)) return;
   // Finish any in-progress feed action first.
   if (jacketFeedAction.isRunning()) {
     if (jacketFeedAction.isDone()) {
@@ -393,15 +389,20 @@ void controlJacketFeed() {
     jacketFeedIsHeating = true;
   } else if (setT > lastReactorT + Ttolerance) {
     // Need to cool: feed cold water.
-    float mCooler = ((setT - lastReactorT) / (lastCoolerT - setT)) * v0Reactor;
-    if (mCooler < 0) mCooler = 0;
-    digitalWrite(valvesRele, LOW); // cold valve open, hot valve closed
-    digitalWrite(bigPumpIN1, HIGH);
-    digitalWrite(bigPumpIN2, LOW);
-    unsigned long durationMs = (unsigned long)((mCooler / bigPumpQ) * 0.8 * 1000.0);
-    jacketFeedAction.start(durationMs);
-    jacketVolIn += mCooler * 0.8;
-    jacketFeedIsHeating = false;
+    if (isnan(lastCoolerT)) return; else {
+        
+      float denom = (lastCoolerT - setT);
+      if (denom < 0.1) denom = 0.1; // guard against divide-by-zero near max heater temp
+      float mCooler = ((setT - lastReactorT) / (lastCoolerT - setT)) * v0Reactor;
+      if (mCooler < 0) mCooler = 0;
+      digitalWrite(valvesRele, LOW); // cold valve open, hot valve closed
+      digitalWrite(bigPumpIN1, HIGH);
+      digitalWrite(bigPumpIN2, LOW);
+      unsigned long durationMs = (unsigned long)((mCooler / bigPumpQ) * 0.8 * 1000.0);
+      jacketFeedAction.start(durationMs);
+      jacketVolIn += mCooler * 0.8;
+      jacketFeedIsHeating = false;
+    }
   }
 }
 
@@ -552,6 +553,12 @@ void handleSerialCommands() {
     pHMeterRemoved = false;
     jacketVolIn = 0;
     Serial.println("STATUS,run_started");
+  } else if (line == "pHMeterRemoved") {
+    runState = STATE_RUN;
+    pHMeterRemoved = true;
+    jacketVolIn = 0;
+    lastPH = NAN;
+    Serial.println("STATUS,run_pHmeterRemoved");
   } else if (line == "STOP") {
     runState = STATE_POST_RUN;
     postRunState = PR_START;
