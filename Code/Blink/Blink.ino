@@ -4,15 +4,6 @@ void setup() {
 }
 
 
-void delay(float delayTime, bool run){
-  unsigned long t0 = millis();
-  int i = 0;
-  if(millis() - t0 >= 1000){    
-    t0 = millis();
-    run = true;
-  }
-
-}
 
 void loop() {
   boolean run = true;

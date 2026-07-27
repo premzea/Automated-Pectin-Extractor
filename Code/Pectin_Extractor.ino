@@ -98,45 +98,15 @@ void setup() {
   //ahora perfecciono con gemini. Lo mas importante es la logica del codigo y como se guardan las variables. 
 }
 
-void controlpH(float setpH, ){
-  // pH Meter Reading Code
-      unsigned long int avgValuepH = 0;
-      int samples = 10;
-      // Take 10 samples to smooth out electrical noise
-      
-      boolean runpH = true;
-      unsigned long t0pH = millis();
-      int ipH = 0;
-
-
-
+void controlpH(){
 
 }
 
-void readpH(){}
-
-void controlT(float setT){
-    float heaterT = digitalRead(heaterTempSensor); //-> va a cambiar segun la lectura? deberia tambin ponerle lo de los 10 samples para que sea mas preciso? 
-    //Solo que eso solo me deja medir una T por segundo. Vale la pena?
-    float coolerT = digitalRead(coolerTempSensor);
+void controlT(){
 
 }
 
-void myDelay(int delayTime){
-    unsigned long t0 = millis(); 
-    while(i < 10){
-    if(run){
-    avgValuepH += analogRead(phReader);
-    ipH += 1;
-    run = false;
-    }
-
-    if(millis() - t0 >= delayTime){    
-    t0 = millis();
-    runpH = true;
-    }
-
-    return 
+void myDelay(){
 
 }
 
@@ -155,17 +125,39 @@ void loop() {
   //python code when removed will change this variable
 
   if (onRun){
-    float setpH = 1; // pH set by the python code
-    float setT = 100; // T set by the python code
+    int setpH = 1; // pH set by the python code
+    int setT = 100; // T set by the python code
     int mosfetIntensity = 0;
     // then python code changes this variables
     boolean pHMeterRemoved = false;
     digitalWrite(mixer, HIGH);
     int t0 = millis();
     int tT = millis();
+    int heaterT = digitalRead(heaterTempSensor); //-> va a cambiar segun la lectura? deberia tambin ponerle lo de los 10 samples para que sea mas preciso? 
+    //Solo que eso solo me deja medir una T por segundo. Vale la pena?
 
-    
+    int coolerT = digitalRead(coolerTempSensor);
 
+    // pH Meter Reading Code
+      unsigned long int avgValuepH = 0;
+      int samples = 10;
+      // Take 10 samples to smooth out electrical noise
+      
+      boolean runpH = true;
+      unsigned long t0pH = millis();
+      int ipH = 0;
+
+      while(i < 10){
+        if(run){
+        avgValuepH += analogRead(phReader);
+        ipH += 1;
+        run = false;
+        }
+
+        if(millis() - t0pH >= 10){    
+        t0pH = millis();
+        runpH = true;
+        }
     }
         
 

@@ -838,195 +838,6 @@
 			)
 			(embedded_fonts no)
 		)
-		(symbol "Conn_01x03_2"
-			(pin_names
-				(offset 1.016)
-			)
-			(exclude_from_sim no)
-			(in_bom yes)
-			(on_board yes)
-			(in_pos_files yes)
-			(duplicate_pin_numbers_are_jumpers no)
-			(property "Reference" "J7"
-				(at 2.54 1.2701 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-					(justify left)
-				)
-			)
-			(property "Value" "Thermocouple Module"
-				(at 6.35 0.254 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-					(justify left)
-				)
-			)
-			(property "Footprint" ""
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "Datasheet" ""
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "Description" "Generic connector, single row, 01x03, script generated (kicad-library-utils/schlib/autogen/connector/)"
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "ki_keywords" "connector"
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "ki_fp_filters" "Connector*:*_1x??_*"
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(symbol "Conn_01x03_2_1_1"
-				(rectangle
-					(start -1.27 3.81)
-					(end 5.08 -3.81)
-					(stroke
-						(width 0.254)
-						(type default)
-					)
-					(fill
-						(type background)
-					)
-				)
-				(rectangle
-					(start -1.27 2.667)
-					(end 0 2.413)
-					(stroke
-						(width 0.1524)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(rectangle
-					(start -1.27 0.127)
-					(end 0 -0.127)
-					(stroke
-						(width 0.1524)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(rectangle
-					(start -1.27 -2.413)
-					(end 0 -2.667)
-					(stroke
-						(width 0.1524)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(pin passive line
-					(at -5.08 2.54 0)
-					(length 3.81)
-					(name "GND"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "1"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin passive line
-					(at -5.08 0 0)
-					(length 3.81)
-					(name "VCC"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "2"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin passive line
-					(at -5.08 -2.54 0)
-					(length 3.81)
-					(name "DATA"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "3"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-			)
-			(embedded_fonts no)
-		)
 		(symbol "Connector:Conn_Plug_2P"
 			(exclude_from_sim no)
 			(in_bom yes)
@@ -3403,219 +3214,6 @@
 			)
 			(embedded_fonts no)
 		)
-		(symbol "Device:Thermocouple_Alt"
-			(pin_numbers
-				(hide yes)
-			)
-			(pin_names
-				(offset 0)
-			)
-			(exclude_from_sim no)
-			(in_bom yes)
-			(on_board yes)
-			(in_pos_files yes)
-			(duplicate_pin_numbers_are_jumpers no)
-			(property "Reference" "TC"
-				(at -3.048 3.81 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "Value" "Thermocouple_Alt"
-				(at -4.572 -5.08 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-					(justify left)
-				)
-			)
-			(property "Footprint" ""
-				(at -14.605 1.27 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "Datasheet" ""
-				(at -14.605 1.27 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "Description" "Thermocouple with connector block"
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "ki_keywords" "thermocouple temperature sensor cold junction"
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "ki_fp_filters" "PIN?ARRAY* bornier* *Terminal?Block* Thermo*Couple*"
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(symbol "Thermocouple_Alt_0_1"
-				(circle
-					(center -3.048 0)
-					(radius 0.254)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type outline)
-					)
-				)
-				(polyline
-					(pts
-						(xy 0 -2.54) (xy -0.254 -2.54)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 1.1684 2.4892) (xy -0.4572 2.4892) (xy -2.9972 -0.0508)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 1.1684 1.27) (xy -0.4572 1.27) (xy -3.048 0)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 1.2192 2.54) (xy 2.54 2.54)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 1.524 -2.54) (xy 2.54 -2.54)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 1.524 -2.54) (xy -0.508 -2.54) (xy -3.048 0)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-			)
-			(symbol "Thermocouple_Alt_1_1"
-				(pin passive line
-					(at 2.54 2.54 180)
-					(length 2.54)
-					(name "+"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "1"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin passive line
-					(at 2.54 -2.54 180)
-					(length 2.54)
-					(name "-"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "2"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-			)
-			(embedded_fonts no)
-		)
 		(symbol "Driver_Motor:DRV8871DDA"
 			(exclude_from_sim no)
 			(in_bom yes)
@@ -4175,26 +3773,26 @@
 			(on_board yes)
 			(in_pos_files yes)
 			(duplicate_pin_numbers_are_jumpers no)
-			(property "Reference" "A"
-				(at -10.16 23.495 0)
+			(property "Reference" "A1"
+				(at 7.2233 27.94 0)
 				(show_name no)
 				(do_not_autoplace no)
 				(effects
 					(font
 						(size 1.27 1.27)
 					)
-					(justify left bottom)
+					(justify left)
 				)
 			)
-			(property "Value" "Arduino_UNO_R3"
-				(at 5.08 -26.67 0)
+			(property "Value" "Arduino_UNO_Q"
+				(at 7.2233 25.4 0)
 				(show_name no)
 				(do_not_autoplace no)
 				(effects
 					(font
 						(size 1.27 1.27)
 					)
-					(justify left top)
+					(justify left)
 				)
 			)
 			(property "Footprint" "Module:Arduino_UNO_R3"
@@ -4801,42 +4399,6 @@
 						)
 					)
 					(number "30"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin bidirectional line
-					(at 12.7 -17.78 180)
-					(length 2.54)
-					(name "SDA/A4"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "31"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin bidirectional line
-					(at 12.7 -20.32 180)
-					(length 2.54)
-					(name "SCL/A5"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "32"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -5604,6 +5166,236 @@
 			)
 			(embedded_fonts no)
 		)
+		(symbol "Thermocouple_Alt_1"
+			(pin_numbers
+				(hide yes)
+			)
+			(pin_names
+				(offset 0)
+			)
+			(exclude_from_sim no)
+			(in_bom yes)
+			(on_board yes)
+			(in_pos_files yes)
+			(duplicate_pin_numbers_are_jumpers no)
+			(property "Reference" "TC3"
+				(at -0.381 7.62 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Value" "Thermocouple_Alt"
+				(at -0.381 5.08 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Footprint" ""
+				(at -14.605 1.27 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Datasheet" ""
+				(at -14.605 1.27 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Description" "Thermocouple with connector block"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "ki_keywords" "thermocouple temperature sensor cold junction"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "ki_fp_filters" "PIN?ARRAY* bornier* *Terminal?Block* Thermo*Couple*"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(symbol "Thermocouple_Alt_1_0_1"
+				(circle
+					(center -3.048 0)
+					(radius 0.254)
+					(stroke
+						(width 0)
+						(type default)
+					)
+					(fill
+						(type outline)
+					)
+				)
+				(polyline
+					(pts
+						(xy -2.54 0) (xy 0 0)
+					)
+					(stroke
+						(width 0)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(polyline
+					(pts
+						(xy 0 -2.54) (xy -0.254 -2.54)
+					)
+					(stroke
+						(width 0)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(polyline
+					(pts
+						(xy 1.1684 2.4892) (xy -0.4572 2.4892) (xy -2.9972 -0.0508)
+					)
+					(stroke
+						(width 0)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(polyline
+					(pts
+						(xy 1.2192 2.54) (xy 2.54 2.54)
+					)
+					(stroke
+						(width 0)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(polyline
+					(pts
+						(xy 1.524 -2.54) (xy 2.54 -2.54)
+					)
+					(stroke
+						(width 0)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(polyline
+					(pts
+						(xy 1.524 -2.54) (xy -0.508 -2.54) (xy -3.048 0)
+					)
+					(stroke
+						(width 0)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+			)
+			(symbol "Thermocouple_Alt_1_1_1"
+				(pin passive line
+					(at 2.54 0 180)
+					(length 2.54)
+					(name "+"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number ""
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at 2.54 2.54 180)
+					(length 2.54)
+					(name "-"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at 2.54 -2.54 180)
+					(length 2.54)
+					(name "DATA"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "2"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+			)
+			(embedded_fonts no)
+		)
 	)
 	(text "AC-DC Wall Adapter"
 		(exclude_from_sim no)
@@ -5642,6 +5434,12 @@
 		(uuid "037b58e0-9953-4c1a-b178-97414ed51743")
 	)
 	(junction
+		(at 15.24 133.35)
+		(diameter 0)
+		(color 0 194 194 1)
+		(uuid "03a55c01-5f57-4128-ab58-7ad6f852d1f0")
+	)
+	(junction
 		(at 59.69 62.23)
 		(diameter 0)
 		(color 0 0 0 0)
@@ -5653,6 +5451,18 @@
 		(color 0 0 0 0)
 		(uuid "3e3f9b2c-bac2-4c50-b216-fd9f90b77e94")
 	)
+	(junction
+		(at 13.97 130.81)
+		(diameter 0)
+		(color 255 0 255 1)
+		(uuid "75793e4a-1192-44e0-952d-f56bc4496bce")
+	)
+	(junction
+		(at 13.97 146.05)
+		(diameter 0)
+		(color 255 0 255 1)
+		(uuid "8a18d051-f806-41a4-9705-cfc1f7578d0b")
+	)
 	(no_connect
 		(at 118.11 86.36)
 		(uuid "0a7630cb-4a4e-4457-9dbf-c282cba63453")
@@ -5662,7 +5472,7 @@
 		(uuid "145e72dc-fa2b-4fef-b022-24cc0a55b4d7")
 	)
 	(no_connect
-		(at 214.63 148.59)
+		(at 215.9 148.59)
 		(uuid "2ae6c63f-f9d5-43a2-a64b-34830f731555")
 	)
 	(no_connect
@@ -5690,11 +5500,7 @@
 		(uuid "74ce7e12-ab45-4025-a76c-61cf3fb95ff0")
 	)
 	(no_connect
-		(at 118.11 101.6)
-		(uuid "ae099369-168f-4e97-afd7-306f51432678")
-	)
-	(no_connect
-		(at 148.59 111.76)
+		(at 148.59 105.41)
 		(uuid "b8bb52dc-ab5f-4b7e-b654-9f4768cda1a4")
 	)
 	(no_connect
@@ -5702,16 +5508,8 @@
 		(uuid "e04e858c-0c8a-4db7-8e52-c6c21e2bb1f3")
 	)
 	(no_connect
-		(at 118.11 99.06)
-		(uuid "e617d279-d5c4-424f-a7ba-c4aa9f0e8f2e")
-	)
-	(no_connect
 		(at 59.69 48.26)
 		(uuid "f011ab4a-0993-4beb-8993-360312825965")
-	)
-	(no_connect
-		(at 118.11 104.14)
-		(uuid "fe6fbf85-4fdf-4f06-b7df-0948765219b6")
 	)
 	(wire
 		(pts
@@ -5725,27 +5523,6 @@
 	)
 	(wire
 		(pts
-			(xy 118.11 109.22) (xy 128.27 109.22)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "04558b02-e143-4b80-915f-05d370d10955")
-	)
-	(wire
-		(pts
-			(xy 90.17 125.73) (xy 90.17 162.56)
-		)
-		(stroke
-			(width 0)
-			(type default)
-			(color 255 0 255 1)
-		)
-		(uuid "06411441-2bd6-44ec-ada2-052476964cc3")
-	)
-	(wire
-		(pts
 			(xy 167.64 149.86) (xy 175.26 149.86)
 		)
 		(stroke
@@ -5756,13 +5533,14 @@
 	)
 	(wire
 		(pts
-			(xy 168.91 133.35) (xy 170.18 133.35)
+			(xy 15.24 148.59) (xy 15.24 133.35)
 		)
 		(stroke
 			(width 0)
 			(type default)
+			(color 0 194 194 1)
 		)
-		(uuid "08f4d8b5-5fc6-417e-8d25-6b3413fb09d6")
+		(uuid "0b01c00c-bdef-438b-9aac-99ff3fdeab63")
 	)
 	(wire
 		(pts
@@ -5798,6 +5576,16 @@
 	)
 	(wire
 		(pts
+			(xy 88.9 109.22) (xy 92.71 109.22)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "0f4eef69-f363-42fa-8884-e1f7373a68e7")
+	)
+	(wire
+		(pts
 			(xy 265.43 85.09) (xy 261.62 85.09)
 		)
 		(stroke
@@ -5808,7 +5596,7 @@
 	)
 	(wire
 		(pts
-			(xy 44.45 102.87) (xy 55.88 102.87)
+			(xy 50.8 102.87) (xy 55.88 102.87)
 		)
 		(stroke
 			(width 0)
@@ -5827,37 +5615,6 @@
 			(color 255 0 0 1)
 		)
 		(uuid "124aeaed-1028-41e8-a072-83220a47021f")
-	)
-	(wire
-		(pts
-			(xy 189.23 125.73) (xy 252.73 125.73)
-		)
-		(stroke
-			(width 0)
-			(type default)
-			(color 255 0 0 1)
-		)
-		(uuid "13d48d82-35ca-4cb8-b364-ea0fc661d811")
-	)
-	(wire
-		(pts
-			(xy 90.17 109.22) (xy 90.17 118.11)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "14b67343-5a13-43ad-a9bf-1312a19a2377")
-	)
-	(wire
-		(pts
-			(xy 171.45 129.54) (xy 171.45 132.08)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "16b84920-44dc-4946-9f68-7b80925b36bb")
 	)
 	(wire
 		(pts
@@ -5880,6 +5637,17 @@
 			(color 255 0 255 1)
 		)
 		(uuid "1ae735f9-05ca-453e-bcf9-5add5b0be956")
+	)
+	(wire
+		(pts
+			(xy 193.04 104.14) (xy 196.85 104.14)
+		)
+		(stroke
+			(width 0)
+			(type default)
+			(color 0 194 194 1)
+		)
+		(uuid "1e4cf877-8cee-465a-b441-e6bdb9fc2840")
 	)
 	(wire
 		(pts
@@ -5926,6 +5694,17 @@
 	)
 	(wire
 		(pts
+			(xy 13.97 146.05) (xy 19.05 146.05)
+		)
+		(stroke
+			(width 0)
+			(type default)
+			(color 255 0 255 1)
+		)
+		(uuid "2517b8e7-5d31-42b7-b0e3-21a9ab624e85")
+	)
+	(wire
+		(pts
 			(xy 167.64 24.13) (xy 167.64 76.2)
 		)
 		(stroke
@@ -5947,7 +5726,7 @@
 	)
 	(wire
 		(pts
-			(xy 138.43 121.92) (xy 138.43 124.46)
+			(xy 138.43 115.57) (xy 138.43 124.46)
 		)
 		(stroke
 			(width 0)
@@ -5998,9 +5777,20 @@
 		)
 		(uuid "2eddc1e3-8306-480e-8bf8-d7e40c73423e")
 	)
+	(bus
+		(pts
+			(xy 13.97 45.72) (xy 226.06 45.72)
+		)
+		(stroke
+			(width 0.381)
+			(type default)
+			(color 0 194 194 1)
+		)
+		(uuid "34adfc1e-bf24-48be-82d8-5f6ef4d33f67")
+	)
 	(wire
 		(pts
-			(xy 146.05 101.6) (xy 138.43 101.6)
+			(xy 146.05 95.25) (xy 138.43 95.25)
 		)
 		(stroke
 			(width 0)
@@ -6032,7 +5822,7 @@
 	)
 	(wire
 		(pts
-			(xy 86.36 101.6) (xy 86.36 162.56)
+			(xy 83.82 101.6) (xy 83.82 162.56)
 		)
 		(stroke
 			(width 0)
@@ -6040,6 +5830,16 @@
 			(color 255 0 255 1)
 		)
 		(uuid "3ae01183-0871-4a55-b6b5-f18c46d32c35")
+	)
+	(wire
+		(pts
+			(xy 118.11 105.41) (xy 118.11 104.14)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "3ae136d3-d429-431f-9494-9fb311b45dbf")
 	)
 	(wire
 		(pts
@@ -6085,6 +5885,28 @@
 	)
 	(wire
 		(pts
+			(xy 19.05 148.59) (xy 15.24 148.59)
+		)
+		(stroke
+			(width 0)
+			(type default)
+			(color 0 194 194 1)
+		)
+		(uuid "45727407-bcff-4ad7-a133-077e8f14e4c8")
+	)
+	(wire
+		(pts
+			(xy 193.04 123.19) (xy 193.04 162.56)
+		)
+		(stroke
+			(width 0)
+			(type default)
+			(color 255 0 255 1)
+		)
+		(uuid "465c6afe-9b83-4281-9021-8af539b68f5e")
+	)
+	(wire
+		(pts
 			(xy 127 93.98) (xy 118.11 93.98)
 		)
 		(stroke
@@ -6115,7 +5937,7 @@
 	)
 	(wire
 		(pts
-			(xy 207.01 132.08) (xy 207.01 133.35)
+			(xy 208.28 132.08) (xy 208.28 133.35)
 		)
 		(stroke
 			(width 0)
@@ -6146,13 +5968,13 @@
 	)
 	(wire
 		(pts
-			(xy 92.71 109.22) (xy 90.17 109.22)
+			(xy 128.27 102.87) (xy 118.11 102.87)
 		)
 		(stroke
 			(width 0)
 			(type default)
 		)
-		(uuid "4ed02af7-6691-4a13-87b0-78390db1857e")
+		(uuid "4e9b66d5-34d5-4df0-865a-99f67e4799e9")
 	)
 	(wire
 		(pts
@@ -6163,17 +5985,6 @@
 			(type default)
 		)
 		(uuid "51a10f72-679d-4e55-b6e6-aa233ad1a6b2")
-	)
-	(wire
-		(pts
-			(xy 34.29 109.22) (xy 34.29 165.1)
-		)
-		(stroke
-			(width 0)
-			(type default)
-			(color 255 0 0 1)
-		)
-		(uuid "539ded34-edde-4ded-8ca3-77d9d4def00d")
 	)
 	(wire
 		(pts
@@ -6188,6 +5999,17 @@
 	)
 	(wire
 		(pts
+			(xy 189.23 125.73) (xy 252.73 125.73)
+		)
+		(stroke
+			(width 0)
+			(type default)
+			(color 255 0 0 1)
+		)
+		(uuid "5c5cf80d-638c-42c7-b57b-fd5032e7f921")
+	)
+	(wire
+		(pts
 			(xy 92.71 83.82) (xy 59.69 83.82)
 		)
 		(stroke
@@ -6195,6 +6017,17 @@
 			(type default)
 		)
 		(uuid "5fef8fee-24c4-442c-a0d7-ba588770b445")
+	)
+	(wire
+		(pts
+			(xy 13.97 146.05) (xy 13.97 130.81)
+		)
+		(stroke
+			(width 0)
+			(type default)
+			(color 255 0 255 1)
+		)
+		(uuid "609da71d-041e-4980-b464-be86d750c4a7")
 	)
 	(wire
 		(pts
@@ -6208,7 +6041,7 @@
 	)
 	(wire
 		(pts
-			(xy 217.17 129.54) (xy 212.09 129.54)
+			(xy 218.44 129.54) (xy 212.09 129.54)
 		)
 		(stroke
 			(width 0)
@@ -6238,7 +6071,7 @@
 	)
 	(wire
 		(pts
-			(xy 34.29 100.33) (xy 34.29 101.6)
+			(xy 44.45 101.6) (xy 44.45 102.87)
 		)
 		(stroke
 			(width 0)
@@ -6268,6 +6101,16 @@
 	)
 	(wire
 		(pts
+			(xy 45.72 100.33) (xy 55.88 100.33)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "6dbdd9d4-b98b-413e-90bb-eab817f67d08")
+	)
+	(wire
+		(pts
 			(xy 13.97 62.23) (xy 59.69 62.23)
 		)
 		(stroke
@@ -6287,16 +6130,6 @@
 			(color 0 194 194 1)
 		)
 		(uuid "7397bdba-d4f3-480e-9a98-1f9f01fc72b1")
-	)
-	(wire
-		(pts
-			(xy 172.72 132.08) (xy 172.72 142.24)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "73b97711-0aff-4756-95c8-ebbd99846389")
 	)
 	(wire
 		(pts
@@ -6322,23 +6155,24 @@
 	)
 	(wire
 		(pts
-			(xy 217.17 129.54) (xy 217.17 133.35)
+			(xy 196.85 45.72) (xy 196.85 104.14)
+		)
+		(stroke
+			(width 0)
+			(type default)
+			(color 0 194 194 1)
+		)
+		(uuid "773930bb-dacd-4385-8d84-e553d6d06b1d")
+	)
+	(wire
+		(pts
+			(xy 218.44 129.54) (xy 218.44 133.35)
 		)
 		(stroke
 			(width 0)
 			(type default)
 		)
 		(uuid "7a799580-e10e-46d1-8ae7-4d29d904368b")
-	)
-	(wire
-		(pts
-			(xy 171.45 132.08) (xy 172.72 132.08)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "7bb2c490-0187-4528-9a06-d969d2355c8d")
 	)
 	(wire
 		(pts
@@ -6381,16 +6215,6 @@
 			(color 255 0 255 1)
 		)
 		(uuid "7e5480ff-0a58-407a-9d16-d99798231300")
-	)
-	(wire
-		(pts
-			(xy 118.11 111.76) (xy 128.27 111.76)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "7f34a757-a0f2-4223-b7ce-dbcbc30efa20")
 	)
 	(wire
 		(pts
@@ -6467,6 +6291,28 @@
 	)
 	(wire
 		(pts
+			(xy 13.97 130.81) (xy 13.97 62.23)
+		)
+		(stroke
+			(width 0)
+			(type default)
+			(color 255 0 255 1)
+		)
+		(uuid "8fc3ff87-1a32-4f76-b6e1-581feef22872")
+	)
+	(wire
+		(pts
+			(xy 44.45 110.49) (xy 44.45 165.1)
+		)
+		(stroke
+			(width 0)
+			(type default)
+			(color 255 0 0 1)
+		)
+		(uuid "903fbcd7-e8e8-443b-ab4c-28b8d19c80a7")
+	)
+	(wire
+		(pts
 			(xy 57.15 88.9) (xy 92.71 88.9)
 		)
 		(stroke
@@ -6474,17 +6320,6 @@
 			(type default)
 		)
 		(uuid "90c8c3fd-94c6-4854-b696-39656e1caf11")
-	)
-	(wire
-		(pts
-			(xy 201.93 151.13) (xy 201.93 162.56)
-		)
-		(stroke
-			(width 0)
-			(type default)
-			(color 255 0 255 1)
-		)
-		(uuid "9253dba2-dff0-48cb-bf2c-68d9a81a872d")
 	)
 	(wire
 		(pts
@@ -6508,7 +6343,7 @@
 	)
 	(wire
 		(pts
-			(xy 55.88 100.33) (xy 34.29 100.33)
+			(xy 45.72 101.6) (xy 44.45 101.6)
 		)
 		(stroke
 			(width 0)
@@ -6518,7 +6353,7 @@
 	)
 	(wire
 		(pts
-			(xy 194.31 140.97) (xy 199.39 140.97)
+			(xy 195.58 140.97) (xy 201.93 140.97)
 		)
 		(stroke
 			(width 0)
@@ -6528,7 +6363,7 @@
 	)
 	(wire
 		(pts
-			(xy 207.01 132.08) (xy 201.93 132.08)
+			(xy 208.28 132.08) (xy 201.93 132.08)
 		)
 		(stroke
 			(width 0)
@@ -6643,6 +6478,17 @@
 	)
 	(wire
 		(pts
+			(xy 13.97 130.81) (xy 16.51 130.81)
+		)
+		(stroke
+			(width 0)
+			(type default)
+			(color 255 0 255 1)
+		)
+		(uuid "ae571013-8c05-4bec-9f5a-d43b6c758710")
+	)
+	(wire
+		(pts
 			(xy 110.49 45.72) (xy 110.49 66.04)
 		)
 		(stroke
@@ -6664,16 +6510,6 @@
 	)
 	(wire
 		(pts
-			(xy 170.18 133.35) (xy 170.18 140.97)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "b2ad5b64-aaaa-430f-b55a-e430df07a930")
-	)
-	(wire
-		(pts
 			(xy 102.87 35.56) (xy 102.87 66.04)
 		)
 		(stroke
@@ -6684,7 +6520,7 @@
 	)
 	(wire
 		(pts
-			(xy 207.01 148.59) (xy 207.01 151.13)
+			(xy 208.28 148.59) (xy 208.28 161.29)
 		)
 		(stroke
 			(width 0)
@@ -6706,7 +6542,7 @@
 	)
 	(wire
 		(pts
-			(xy 44.45 102.87) (xy 44.45 165.1)
+			(xy 50.8 102.87) (xy 50.8 165.1)
 		)
 		(stroke
 			(width 0)
@@ -6734,6 +6570,26 @@
 			(type default)
 		)
 		(uuid "ba153c69-b69c-4bc9-b32a-25e44a324e73")
+	)
+	(wire
+		(pts
+			(xy 168.91 129.54) (xy 168.91 139.7)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "bc1c31a2-dbe2-440b-a2c4-d2b42782c521")
+	)
+	(wire
+		(pts
+			(xy 171.45 129.54) (xy 171.45 140.97)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "be3f23ce-8a79-4d00-aabe-16d080712f42")
 	)
 	(wire
 		(pts
@@ -6770,6 +6626,26 @@
 	)
 	(wire
 		(pts
+			(xy 128.27 105.41) (xy 118.11 105.41)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "c3a95a38-6904-4b81-88bc-96b031c3c0c1")
+	)
+	(wire
+		(pts
+			(xy 118.11 99.06) (xy 120.65 99.06)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "c4cc3b81-c0bf-4ab7-98ca-f7be4ba1ee43")
+	)
+	(wire
+		(pts
 			(xy 236.22 104.14) (xy 243.84 104.14)
 		)
 		(stroke
@@ -6787,6 +6663,17 @@
 			(type default)
 		)
 		(uuid "c5fbb711-3348-49db-859d-853d22c0538a")
+	)
+	(wire
+		(pts
+			(xy 193.04 115.57) (xy 193.04 104.14)
+		)
+		(stroke
+			(width 0)
+			(type default)
+			(color 0 194 194 1)
+		)
+		(uuid "ca883d0b-637d-4f43-985e-da5c6444c406")
 	)
 	(wire
 		(pts
@@ -6811,7 +6698,7 @@
 	)
 	(wire
 		(pts
-			(xy 13.97 162.56) (xy 13.97 62.23)
+			(xy 13.97 162.56) (xy 13.97 146.05)
 		)
 		(stroke
 			(width 0)
@@ -6917,7 +6804,7 @@
 	)
 	(wire
 		(pts
-			(xy 219.71 148.59) (xy 238.76 148.59)
+			(xy 220.98 148.59) (xy 238.76 148.59)
 		)
 		(stroke
 			(width 0)
@@ -6958,13 +6845,34 @@
 	)
 	(wire
 		(pts
-			(xy 168.91 129.54) (xy 168.91 133.35)
+			(xy 45.72 101.6) (xy 45.72 100.33)
 		)
 		(stroke
 			(width 0)
 			(type default)
 		)
-		(uuid "e6ddc00a-7036-46e9-b13b-4bdd3bb2d60b")
+		(uuid "e02856e1-91f3-4ee0-983b-8015643b7090")
+	)
+	(wire
+		(pts
+			(xy 118.11 102.87) (xy 118.11 101.6)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "e02d6489-1f9b-49e8-80d9-d799a1671ea7")
+	)
+	(wire
+		(pts
+			(xy 15.24 133.35) (xy 16.51 133.35)
+		)
+		(stroke
+			(width 0)
+			(type default)
+			(color 0 194 194 1)
+		)
+		(uuid "e6e22824-9a7d-400c-8646-2783be0e5689")
 	)
 	(wire
 		(pts
@@ -6989,14 +6897,13 @@
 	)
 	(wire
 		(pts
-			(xy 207.01 151.13) (xy 201.93 151.13)
+			(xy 16.51 151.13) (xy 19.05 151.13)
 		)
 		(stroke
 			(width 0)
 			(type default)
-			(color 255 0 255 1)
 		)
-		(uuid "eae693d0-899d-4923-8db8-3fd098326f57")
+		(uuid "e90a0582-2ee1-4658-a817-6e3c88540e81")
 	)
 	(wire
 		(pts
@@ -7021,6 +6928,17 @@
 	)
 	(wire
 		(pts
+			(xy 15.24 45.72) (xy 15.24 133.35)
+		)
+		(stroke
+			(width 0)
+			(type default)
+			(color 0 194 194 1)
+		)
+		(uuid "efb4d2d4-e359-4b45-a4a6-a74e112e93cd")
+	)
+	(wire
+		(pts
 			(xy 87.63 106.68) (xy 92.71 106.68)
 		)
 		(stroke
@@ -7029,31 +6947,9 @@
 		)
 		(uuid "f1cebbef-d7d7-45ec-a00e-a3278b3c2d63")
 	)
-	(bus
-		(pts
-			(xy 27.94 45.72) (xy 226.06 45.72)
-		)
-		(stroke
-			(width 0.381)
-			(type default)
-			(color 0 194 194 1)
-		)
-		(uuid "f2837e16-aacb-44db-a2ed-cfd25ae7f6ce")
-	)
 	(wire
 		(pts
-			(xy 86.36 101.6) (xy 83.82 101.6)
-		)
-		(stroke
-			(width 0)
-			(type default)
-			(color 255 0 255 1)
-		)
-		(uuid "f3106887-f788-4823-abee-fa9514c92ab9")
-	)
-	(wire
-		(pts
-			(xy 146.05 45.72) (xy 146.05 101.6)
+			(xy 146.05 45.72) (xy 146.05 95.25)
 		)
 		(stroke
 			(width 0)
@@ -7104,6 +7000,27 @@
 		)
 		(uuid "0704fd74-e3ac-49d9-9457-9eda221a613e")
 	)
+	(label "A3"
+		(at 16.51 151.13 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "0a907d84-e175-4ec3-8ac2-3f702316f5af")
+	)
+	(label "D13"
+		(at 88.9 109.22 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+				(color 0 0 0 1)
+			)
+			(justify left bottom)
+		)
+		(uuid "254e688c-cc61-4838-abc3-6a1faf69c096")
+	)
 	(label "D8"
 		(at 87.63 96.52 0)
 		(effects
@@ -7125,7 +7042,7 @@
 		(uuid "324a868d-1c14-4a73-a52c-34e80d0f9cef")
 	)
 	(label "D11"
-		(at 172.72 135.89 90)
+		(at 171.45 134.62 90)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -7155,7 +7072,7 @@
 		(uuid "53096452-9a1a-45ee-91d3-dbcdacbff3be")
 	)
 	(label "D10"
-		(at 170.18 134.62 90)
+		(at 168.91 133.35 90)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -7174,7 +7091,7 @@
 		)
 		(uuid "76bef718-0b74-495c-9d2a-4abcc32f6b99")
 	)
-	(label "A2"
+	(label "D13"
 		(at 213.36 95.25 0)
 		(effects
 			(font
@@ -7194,6 +7111,16 @@
 		)
 		(uuid "95372ad2-88bb-406b-b976-6a30aae56558")
 	)
+	(label "A3"
+		(at 120.65 99.06 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "b60b10b8-a93a-4f56-ae61-9a0337a72f6e")
+	)
 	(label "D7"
 		(at 173.99 91.44 90)
 		(effects
@@ -7203,6 +7130,17 @@
 			(justify left bottom)
 		)
 		(uuid "bb6c7991-5103-46bd-a653-f59d38bbf4f5")
+	)
+	(label "A2"
+		(at 16.51 135.89 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+				(color 0 0 0 1)
+			)
+			(justify left bottom)
+		)
+		(uuid "ca6a1509-9123-4405-8a0e-cfffdacddd2d")
 	)
 	(label "D12"
 		(at 87.63 106.68 0)
@@ -7215,7 +7153,7 @@
 		(uuid "ed991b99-9c9b-492e-afd7-9a5a1e14c07e")
 	)
 	(label "D12"
-		(at 194.31 140.97 0)
+		(at 195.58 140.97 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -7296,7 +7234,7 @@
 	)
 	(symbol
 		(lib_id "Sensor_Optical:APDS-9301")
-		(at 138.43 111.76 0)
+		(at 138.43 105.41 0)
 		(mirror y)
 		(unit 1)
 		(body_style 1)
@@ -7307,7 +7245,7 @@
 		(dnp no)
 		(uuid "056056ed-2835-4b10-b694-f95da8448ed5")
 		(property "Reference" "U1"
-			(at 136.2867 99.06 0)
+			(at 145.796 116.84 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -7318,7 +7256,7 @@
 			)
 		)
 		(property "Value" "BH1750"
-			(at 136.2867 101.6 0)
+			(at 145.796 119.38 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -7329,7 +7267,7 @@
 			)
 		)
 		(property "Footprint" "OptoDevice:Broadcom_APDS-9301"
-			(at 138.43 100.33 0)
+			(at 138.43 93.98 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7340,7 +7278,7 @@
 			)
 		)
 		(property "Datasheet" "https://docs.broadcom.com/docs/AV02-2315EN"
-			(at 146.05 102.87 0)
+			(at 146.05 96.52 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7351,7 +7289,7 @@
 			)
 		)
 		(property "Description" "ambient light sensor, i2c interface, 2.7-3.6V"
-			(at 138.43 111.76 0)
+			(at 138.43 105.41 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7380,6 +7318,91 @@
 			(project "CircuitDiagrams"
 				(path "/e63e39d7-6ac0-4ffd-8aa3-1841a4541b55"
 					(reference "U1")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_name "Thermocouple_Alt_1")
+		(lib_id "Device:Thermocouple_Alt")
+		(at 40.64 148.59 0)
+		(mirror y)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "09b8e928-eecf-447d-9c74-414c1f4d46f3")
+		(property "Reference" "TC4"
+			(at 41.021 140.97 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "DS18B20"
+			(at 41.021 143.51 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 55.245 147.32 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 55.245 147.32 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Thermocouple with connector block"
+			(at 40.64 148.59 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "2"
+			(uuid "2446f10b-223b-4e5d-97e4-9e372a3f910c")
+		)
+		(pin "1"
+			(uuid "b8946dae-bdd7-4df0-9ea5-7b4f0fbdeb88")
+		)
+		(pin ""
+			(uuid "3b4143b4-226c-404b-ae5b-13bec3f55111")
+		)
+		(instances
+			(project "CircuitDiagrams"
+				(path "/e63e39d7-6ac0-4ffd-8aa3-1841a4541b55"
+					(reference "TC4")
 					(unit 1)
 				)
 			)
@@ -7516,9 +7539,6 @@
 		(pin "25"
 			(uuid "83ddae0f-61b9-49d3-af68-79e80c8cd42e")
 		)
-		(pin "31"
-			(uuid "be98e266-7b86-4764-904e-d9ba20fbbd6b")
-		)
 		(pin "17"
 			(uuid "e10025d9-0e0f-4bd5-b766-20fc9d95f761")
 		)
@@ -7545,9 +7565,6 @@
 		)
 		(pin "23"
 			(uuid "687dc3c9-4cfc-4963-b741-1e39a9614a9c")
-		)
-		(pin "32"
-			(uuid "ca2111be-a1af-4beb-b09b-73624855be7c")
 		)
 		(instances
 			(project "CircuitDiagrams"
@@ -7649,7 +7666,7 @@
 	(symbol
 		(lib_name "SANYOU_SRD_Form_C_1")
 		(lib_id "Relay:SANYOU_SRD_Form_C")
-		(at 212.09 140.97 0)
+		(at 213.36 140.97 0)
 		(mirror x)
 		(unit 1)
 		(body_style 1)
@@ -7660,7 +7677,7 @@
 		(dnp no)
 		(uuid "13b48b0c-9c2b-4e0c-9b1c-b6cd829bf416")
 		(property "Reference" "K1"
-			(at 229.108 142.24 0)
+			(at 230.378 142.24 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -7671,7 +7688,7 @@
 			)
 		)
 		(property "Value" "Relay Module"
-			(at 236.474 139.954 0)
+			(at 237.744 139.954 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -7682,7 +7699,7 @@
 			)
 		)
 		(property "Footprint" "Relay_THT:Relay_SPDT_SANYOU_SRD_Series_Form_C"
-			(at 223.52 139.7 0)
+			(at 224.79 139.7 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7694,7 +7711,7 @@
 			)
 		)
 		(property "Datasheet" "http://www.sanyourelay.ca/public/products/pdf/SRD.pdf"
-			(at 212.09 140.97 0)
+			(at 213.36 140.97 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7705,7 +7722,7 @@
 			)
 		)
 		(property "Description" "Sanyo SRD relay, Single Pole Miniature Power Relay,"
-			(at 212.09 140.97 0)
+			(at 213.36 140.97 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7744,7 +7761,7 @@
 	)
 	(symbol
 		(lib_id "Device:LED")
-		(at 90.17 121.92 90)
+		(at 193.04 119.38 90)
 		(mirror x)
 		(unit 1)
 		(body_style 1)
@@ -7755,7 +7772,7 @@
 		(dnp no)
 		(uuid "37eb7f17-561b-4a91-80b9-87eb6fad4603")
 		(property "Reference" "D1"
-			(at 95.504 123.19 90)
+			(at 198.374 120.65 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -7766,7 +7783,7 @@
 			)
 		)
 		(property "Value" "LED"
-			(at 95.504 125.73 90)
+			(at 198.374 123.19 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -7777,7 +7794,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 90.17 121.92 0)
+			(at 193.04 119.38 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7788,7 +7805,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 90.17 121.92 0)
+			(at 193.04 119.38 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7799,7 +7816,7 @@
 			)
 		)
 		(property "Description" "Light emitting diode"
-			(at 90.17 121.92 0)
+			(at 193.04 119.38 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7810,7 +7827,7 @@
 			)
 		)
 		(property "Sim.Pins" "1=K 2=A"
-			(at 90.17 121.92 0)
+			(at 193.04 119.38 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8092,6 +8109,100 @@
 			(project "CircuitDiagrams"
 				(path "/e63e39d7-6ac0-4ffd-8aa3-1841a4541b55"
 					(reference "IC1")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Connector_Generic:Conn_02x03_Counter_Clockwise")
+		(at 33.02 148.59 0)
+		(mirror y)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "3bb79bfb-ba0a-46a8-bfef-6f17b52c1284")
+		(property "Reference" "J10"
+			(at 31.75 139.7 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "DS18B20 Module"
+			(at 28.575 142.24 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 33.02 148.59 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 33.02 148.59 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Generic connector, double row, 02x03, counter clockwise pin numbering scheme (similar to DIP package numbering), script generated (kicad-library-utils/schlib/autogen/connector/)"
+			(at 33.02 148.59 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "3"
+			(uuid "d1d3594b-0d5e-42eb-914a-719285c62fdc")
+		)
+		(pin "6"
+			(uuid "01abad16-338d-4854-bb50-99a186fe3f8f")
+		)
+		(pin "1"
+			(uuid "251113b5-7305-4ef4-b896-adaf2d0d79e1")
+		)
+		(pin "4"
+			(uuid "4de8778e-57e5-4197-b54a-1ce2993f475c")
+		)
+		(pin "5"
+			(uuid "f11a76ff-45df-4d32-9a54-6478d63ea241")
+		)
+		(pin "2"
+			(uuid "d6a286cf-1168-4657-9869-a7b4fca59c3f")
+		)
+		(instances
+			(project "CircuitDiagrams"
+				(path "/e63e39d7-6ac0-4ffd-8aa3-1841a4541b55"
+					(reference "J10")
 					(unit 1)
 				)
 			)
@@ -8963,8 +9074,10 @@
 		)
 	)
 	(symbol
+		(lib_name "Thermocouple_Alt_1")
 		(lib_id "Device:Thermocouple_Alt")
-		(at 76.2 121.92 0)
+		(at 38.1 133.35 0)
+		(mirror y)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -8975,7 +9088,7 @@
 		(fields_autoplaced yes)
 		(uuid "830ca08b-dff3-4923-a7a4-d782f92be7c4")
 		(property "Reference" "TC3"
-			(at 75.819 114.3 0)
+			(at 38.481 125.73 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -8984,8 +9097,8 @@
 				)
 			)
 		)
-		(property "Value" "Thermocouple_Alt"
-			(at 75.819 116.84 0)
+		(property "Value" "DS18B20"
+			(at 38.481 128.27 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -8995,7 +9108,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 61.595 120.65 0)
+			(at 52.705 132.08 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -9006,7 +9119,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 61.595 120.65 0)
+			(at 52.705 132.08 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -9017,7 +9130,7 @@
 			)
 		)
 		(property "Description" "Thermocouple with connector block"
-			(at 76.2 121.92 0)
+			(at 38.1 133.35 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -9032,6 +9145,9 @@
 		)
 		(pin "1"
 			(uuid "ed2f3602-158f-407a-854f-646330534d66")
+		)
+		(pin ""
+			(uuid "7470706c-cf7f-4587-ba71-3c70360c1bf8")
 		)
 		(instances
 			(project "CircuitDiagrams"
@@ -9240,7 +9356,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "Turbidity Meter Pump"
+		(property "Value" "Turbidimeter Pump"
 			(at 176.53 101.5999 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -9394,93 +9510,6 @@
 			(project "CircuitDiagrams"
 				(path "/e63e39d7-6ac0-4ffd-8aa3-1841a4541b55"
 					(reference "U5")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_name "Conn_01x03_2")
-		(lib_id "Connector_Generic:Conn_01x03")
-		(at 59.69 146.05 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(fields_autoplaced yes)
-		(uuid "aca41649-53e9-46cf-95c0-b3694b8a2c1f")
-		(property "Reference" "J8"
-			(at 62.23 144.7799 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-		(property "Value" "Thermocouple Module"
-			(at 66.04 145.796 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-		(property "Footprint" ""
-			(at 59.69 146.05 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 59.69 146.05 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "Generic connector, single row, 01x03, script generated (kicad-library-utils/schlib/autogen/connector/)"
-			(at 59.69 146.05 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "2"
-			(uuid "80005411-71b2-4485-91b1-966ed45c9d94")
-		)
-		(pin "3"
-			(uuid "bd51c5ef-8dd0-4bf0-b8aa-03628fea765c")
-		)
-		(pin "1"
-			(uuid "dbc84098-ac24-4fc7-8aee-3e9e8cfdeccd")
-		)
-		(instances
-			(project "CircuitDiagrams"
-				(path "/e63e39d7-6ac0-4ffd-8aa3-1841a4541b55"
-					(reference "J8")
 					(unit 1)
 				)
 			)
@@ -9668,7 +9697,8 @@
 	)
 	(symbol
 		(lib_id "Connector_Generic:Conn_02x03_Counter_Clockwise")
-		(at 73.66 138.43 0)
+		(at 30.48 133.35 0)
+		(mirror y)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -9679,7 +9709,7 @@
 		(fields_autoplaced yes)
 		(uuid "bfbea7de-e309-4b30-8a0a-5fad7a126c94")
 		(property "Reference" "J9"
-			(at 74.93 129.54 0)
+			(at 29.21 124.46 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -9689,8 +9719,8 @@
 				)
 			)
 		)
-		(property "Value" "Thermocoule Module"
-			(at 74.93 132.08 0)
+		(property "Value" "DS18B20 Module"
+			(at 26.035 127 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -9700,7 +9730,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 73.66 138.43 0)
+			(at 30.48 133.35 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -9711,7 +9741,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 73.66 138.43 0)
+			(at 30.48 133.35 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -9722,7 +9752,7 @@
 			)
 		)
 		(property "Description" "Generic connector, double row, 02x03, counter clockwise pin numbering scheme (similar to DIP package numbering), script generated (kicad-library-utils/schlib/autogen/connector/)"
-			(at 73.66 138.43 0)
+			(at 30.48 133.35 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -9864,7 +9894,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "Big Peristaltic Pump"
+		(property "Value" "Big Pump"
 			(at 181.61 55.8799 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -10008,175 +10038,8 @@
 		)
 	)
 	(symbol
-		(lib_id "Device:Thermocouple_Alt")
-		(at 62.23 118.11 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(fields_autoplaced yes)
-		(uuid "e62f9b18-7f2a-4676-a93a-2f42dfa542bd")
-		(property "Reference" "TC2"
-			(at 61.849 110.49 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "Thermocouple_Alt"
-			(at 61.849 113.03 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" ""
-			(at 47.625 116.84 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 47.625 116.84 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "Thermocouple with connector block"
-			(at 62.23 118.11 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "bcd7a22d-fe19-495c-9523-3eec74e90410")
-		)
-		(pin "2"
-			(uuid "004cafda-ea1c-43c7-ab84-8c6e5c420434")
-		)
-		(instances
-			(project "CircuitDiagrams"
-				(path "/e63e39d7-6ac0-4ffd-8aa3-1841a4541b55"
-					(reference "TC2")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_name "Conn_01x03_2")
-		(lib_id "Connector_Generic:Conn_01x03")
-		(at 59.69 129.54 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(fields_autoplaced yes)
-		(uuid "ea021c73-f579-4fcf-8d80-79fc62dff3a0")
-		(property "Reference" "J7"
-			(at 62.23 128.2699 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-		(property "Value" "Thermocouple Module"
-			(at 66.04 129.286 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-		(property "Footprint" ""
-			(at 59.69 129.54 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 59.69 129.54 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "Generic connector, single row, 01x03, script generated (kicad-library-utils/schlib/autogen/connector/)"
-			(at 59.69 129.54 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "2"
-			(uuid "64961d61-df3a-43b6-b1a9-da69d88282d6")
-		)
-		(pin "3"
-			(uuid "0f05a15c-1989-404e-b66d-c417cd8bcb2c")
-		)
-		(pin "1"
-			(uuid "0d455dd2-7542-4944-a1aa-b5d0de12f264")
-		)
-		(instances
-			(project "CircuitDiagrams"
-				(path "/e63e39d7-6ac0-4ffd-8aa3-1841a4541b55"
-					(reference "J7")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
 		(lib_id "Device:Heater")
-		(at 34.29 105.41 0)
+		(at 44.45 106.68 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -10187,7 +10050,7 @@
 		(fields_autoplaced yes)
 		(uuid "ed93b9b8-fe0b-4c1d-8cd2-a773ad18f041")
 		(property "Reference" "R1"
-			(at 36.83 104.1399 0)
+			(at 46.99 105.4099 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -10198,7 +10061,7 @@
 			)
 		)
 		(property "Value" "Heater"
-			(at 36.83 106.6799 0)
+			(at 46.99 107.9499 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -10209,7 +10072,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 32.512 105.41 90)
+			(at 42.672 106.68 90)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -10220,7 +10083,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 34.29 105.41 0)
+			(at 44.45 106.68 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -10231,7 +10094,7 @@
 			)
 		)
 		(property "Description" "Resistive heater"
-			(at 34.29 105.41 0)
+			(at 44.45 106.68 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -10267,6 +10130,14 @@
 		(members "8a6af02d-4af3-4f37-b8b6-37a8a2710949" "bcc2c7b5-5675-48e8-84b3-3318a4d020f8"
 			"d09ee556-fda1-4a0d-8ad2-758ffc4dc22e" "d45848ce-451c-4960-ba64-2c6098077362"
 		)
+	)
+	(group ""
+		(uuid "659b69d3-9d9f-4bad-9894-daefad73c144")
+		(members "830ca08b-dff3-4923-a7a4-d782f92be7c4" "bfbea7de-e309-4b30-8a0a-5fad7a126c94")
+	)
+	(group ""
+		(uuid "bb8a3b68-662d-4d77-a905-486c606317a6")
+		(members "09b8e928-eecf-447d-9c74-414c1f4d46f3" "3bb79bfb-ba0a-46a8-bfef-6f17b52c1284")
 	)
 	(group ""
 		(uuid "d44d5d30-7a74-49cc-bac6-bdc9aa99fb1e")
