@@ -1,0 +1,348 @@
+import React, { useState, useEffect } from 'react';
+import { AlertTriangle, Droplets, CheckCircle, Scale, Tag, Sliders, X } from 'lucide-react';
+import { getDSDOptimizedValues } from '../test/mockData';
+
+export default function RunConfigScreen({ mode, onStartRun }) {
+  // Step 3A & 3B state
+  const [peelMass, setPeelMass] = useState(40);
+  const [peelError, setPeelError] = useState('');
+  const [runName, setRunName] = useState(`Batch-${new Date().toISOString().slice(0, 10)}-${Math.floor(Math.random() * 90 + 10)}`);
+
+  // Parameter State
+  const [ripeness, setRipeness] = useState(3); // 1-5 scale (3 = Midpoint)
+  const [time, setTime] = useState(60);
+  const [peakYieldTime, setPeakYieldTime] = useState(52);
+  const [ph, setPh] = useState(2.2);
+  const [temp, setTemp] = useState(85);
+  const [lsr, setLsr] = useState(15);
+  const [estYield, setEstYield] = useState(11.5);
+  const [estQuality, setEstQuality] = useState('High Grade (DE 68%)');
+
+  // Modal State
+  const [showModal, setShowModal] = useState(false);
+  const [calculatedWater, setCalculatedWater] = useState(0);
+
+  // Update read-only params if in Optimized mode when ripeness changes
+  useEffect(() => {
+    if (mode === 'optimized') {
+      const opt = getDSDOptimizedValues(ripeness);
+      setTime(opt.time);
+      setPeakYieldTime(opt.peakYieldTime);
+      setPh(opt.ph);
+      setTemp(opt.temp);
+      setLsr(opt.lsr);
+      setEstYield(opt.estYield);
+      setEstQuality(opt.estQuality);
+    }
+  }, [ripeness, mode]);
+
+  // Peel mass validation check
+  const handlePeelChange = (val) => {
+    const num = parseFloat(val);
+    setPeelMass(val);
+
+    if (isNaN(num) || num <= 0) {
+      setPeelError('Peel mass must be a positive number.');
+    } else if (num > 50) {
+      setPeelError('Peel mass cannot be above 50 g.');
+    } else {
+      setPeelError('');
+    }
+  };
+
+  // Submit button clicked -> Calculate water & trigger modal
+  const handleSetAndContinue = () => {
+    const numMass = parseFloat(peelMass);
+    if (isNaN(numMass) || numMass <= 0 || numMass > 50) {
+      setPeelError('Peel mass cannot be above 50 g.');
+      return;
+    }
+
+    if (!runName.trim()) {
+      alert('Please enter a name for your run.');
+      return;
+    }
+
+    // Calculation: Water Amount = Peel Mass * LSR
+    const water = numMass * lsr;
+    setCalculatedWater(water);
+    setShowModal(true);
+  };
+
+  const handleConfirmStart = () => {
+    const configData = {
+      runName,
+      mode,
+      peelMass: parseFloat(peelMass),
+      time: Number(time),
+      peakYieldTime: Number(peakYieldTime || Math.round(Number(time) * 0.85)),
+      ph: Number(ph),
+      temp: Number(temp),
+      lsr: Number(lsr),
+      estYield: Number(estYield),
+      estQuality: estQuality,
+      ripeness: ripeness === 1 ? 'Unripe (Stage 1)' : ripeness === 2 ? 'Slightly Ripe (Stage 2)' : ripeness === 3 ? 'Ripe (Stage 3)' : ripeness === 4 ? 'Very Ripe (Stage 4)' : 'Overripe (Stage 5)',
+      waterAmount: calculatedWater
+    };
+    setShowModal(false);
+    onStartRun(configData);
+  };
+
+  return (
+    <div className="flex-1 max-w-4xl w-full mx-auto p-6 flex flex-col justify-between">
+      <div className="space-y-8">
+        
+        {/* Title Header */}
+        <div className="border-b border-slate-800 pb-4 flex items-center justify-between">
+          <div>
+            <span className="text-xs font-semibold uppercase tracking-wider text-orange-400">
+              {mode === 'experiment' ? 'Manual Setup' : 'DSD Algorithmic Sizing'}
+            </span>
+            <h2 className="text-3xl font-bold text-white tracking-tight mt-1">Run Configuration</h2>
+          </div>
+
+          <div className="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-xs font-mono text-slate-300">
+            Mode: <span className="text-orange-400 font-bold capitalize">{mode}</span>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          
+          {/* Step 3A: Peel Mass Input (Strict <= 50g) */}
+          <div className="glass-card p-6 rounded-2xl border border-slate-800 space-y-4">
+            <div className="flex items-center gap-3 text-orange-400">
+              <Scale className="w-5 h-5" />
+              <h3 className="font-semibold text-white">1. Peel Mass Input</h3>
+            </div>
+            
+            <div>
+              <label className="block text-xs font-medium text-slate-300 mb-1">
+                Enter Raw Peel Mass (Max 50g):
+              </label>
+              <div className="relative">
+                <input
+                  type="number"
+                  step="0.1"
+                  max="50"
+                  min="0.1"
+                  value={peelMass}
+                  onChange={(e) => handlePeelChange(e.target.value)}
+                  className={`w-full bg-slate-900 border rounded-xl px-4 py-3 text-white font-mono text-lg focus:outline-none transition-colors ${
+                    peelError ? 'border-red-500 focus:border-red-400' : 'border-slate-700 focus:border-orange-500'
+                  }`}
+                  placeholder="e.g. 40"
+                />
+                <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm text-slate-400 font-semibold">
+                  g
+                </span>
+              </div>
+              {peelError && (
+                <div className="flex items-center gap-1.5 text-red-400 text-xs mt-2 font-medium">
+                  <AlertTriangle className="w-4 h-4 flex-shrink-0" />
+                  <span>{peelError}</span>
+                </div>
+              )}
+              <p className="text-xs text-slate-500 mt-1">
+                Strict limit: Reactor volume accommodates up to 50.0 grams per batch.
+              </p>
+            </div>
+          </div>
+
+          {/* Step 3B: Run Naming */}
+          <div className="glass-card p-6 rounded-2xl border border-slate-800 space-y-4">
+            <div className="flex items-center gap-3 text-orange-400">
+              <Tag className="w-5 h-5" />
+              <h3 className="font-semibold text-white">2. Name Your Run</h3>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-300 mb-1">
+                Run Identifier / Batch Name:
+              </label>
+              <input
+                type="text"
+                value={runName}
+                onChange={(e) => setRunName(e.target.value)}
+                className="w-full bg-slate-900 border border-slate-700 focus:border-orange-500 rounded-xl px-4 py-3 text-white text-base focus:outline-none transition-colors"
+                placeholder="Name your run..."
+              />
+              <p className="text-xs text-slate-500 mt-2">
+                This name will appear in the Past Runs database log.
+              </p>
+            </div>
+          </div>
+
+        </div>
+
+        {/* Step 3C: Parameter Setup */}
+        <div className="glass-card p-6 rounded-2xl border border-slate-800 space-y-6">
+          <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+            <div className="flex items-center gap-3 text-orange-400">
+              <Sliders className="w-5 h-5" />
+              <h3 className="font-semibold text-white">3. Process Parameters</h3>
+            </div>
+            {mode === 'optimized' && (
+              <span className="text-xs text-purple-400 bg-purple-500/10 px-2.5 py-1 rounded-full border border-purple-500/20">
+                DSD Auto-Calculated
+              </span>
+            )}
+          </div>
+
+          {/* Ripeness Control */}
+          <div className="space-y-2">
+            <div className="flex justify-between items-center">
+              <label className="text-xs font-medium text-slate-300">
+                Fruit Ripeness Stage:
+              </label>
+              <span className="text-xs font-semibold text-orange-400 bg-orange-500/10 px-2 py-0.5 rounded border border-orange-500/20">
+                Stage {ripeness}: {ripeness === 1 ? 'Unripe' : ripeness === 2 ? 'Slightly Ripe' : ripeness === 3 ? 'Ripe (Midpoint)' : ripeness === 4 ? 'Very Ripe' : 'Overripe'}
+              </span>
+            </div>
+            <input
+              type="range"
+              min="1"
+              max="5"
+              step="1"
+              value={ripeness}
+              onChange={(e) => setRipeness(parseInt(e.target.value))}
+              className="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-orange-500"
+            />
+            <div className="flex justify-between text-[10px] text-slate-500 font-mono">
+              <span>1 (Unripe)</span>
+              <span>3 (Midpoint)</span>
+              <span>5 (Overripe)</span>
+            </div>
+          </div>
+
+          {/* Detailed parameter inputs */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-2">
+            
+            {/* Time */}
+            <div className="bg-slate-900/80 p-4 rounded-xl border border-slate-800">
+              <label className="block text-[11px] font-medium text-slate-400 mb-1">Time (min)</label>
+              <input
+                type="number"
+                disabled={mode === 'optimized'}
+                value={time}
+                onChange={(e) => {
+                  setTime(e.target.value);
+                  setPeakYieldTime(Math.round(e.target.value * 0.85));
+                }}
+                className={`w-full bg-slate-950 border rounded-lg px-3 py-2 text-white font-mono text-sm ${
+                  mode === 'optimized' ? 'border-slate-800 text-slate-400 cursor-not-allowed' : 'border-slate-700 focus:border-orange-500'
+                }`}
+              />
+            </div>
+
+            {/* pH */}
+            <div className="bg-slate-900/80 p-4 rounded-xl border border-slate-800">
+              <label className="block text-[11px] font-medium text-slate-400 mb-1">Target pH</label>
+              <input
+                type="number"
+                step="0.05"
+                disabled={mode === 'optimized'}
+                value={ph}
+                onChange={(e) => setPh(e.target.value)}
+                className={`w-full bg-slate-950 border rounded-lg px-3 py-2 text-white font-mono text-sm ${
+                  mode === 'optimized' ? 'border-slate-800 text-slate-400 cursor-not-allowed' : 'border-slate-700 focus:border-orange-500'
+                }`}
+              />
+            </div>
+
+            {/* Temp */}
+            <div className="bg-slate-900/80 p-4 rounded-xl border border-slate-800">
+              <label className="block text-[11px] font-medium text-slate-400 mb-1">Temp (°C)</label>
+              <input
+                type="number"
+                disabled={mode === 'optimized'}
+                value={temp}
+                onChange={(e) => setTemp(e.target.value)}
+                className={`w-full bg-slate-950 border rounded-lg px-3 py-2 text-white font-mono text-sm ${
+                  mode === 'optimized' ? 'border-slate-800 text-slate-400 cursor-not-allowed' : 'border-slate-700 focus:border-orange-500'
+                }`}
+              />
+            </div>
+
+            {/* LSR (Liquid-to-Solid Ratio) */}
+            <div className="bg-slate-900/80 p-4 rounded-xl border border-slate-800">
+              <label className="block text-[11px] font-medium text-slate-400 mb-1">LSR (1:X)</label>
+              <input
+                type="number"
+                disabled={mode === 'optimized'}
+                value={lsr}
+                onChange={(e) => setLsr(e.target.value)}
+                className={`w-full bg-slate-950 border rounded-lg px-3 py-2 text-white font-mono text-sm ${
+                  mode === 'optimized' ? 'border-slate-800 text-slate-400 cursor-not-allowed' : 'border-slate-700 focus:border-orange-500'
+                }`}
+              />
+            </div>
+
+          </div>
+        </div>
+
+      </div>
+
+      {/* Step 3D: Confirmation Trigger Button */}
+      <div className="pt-6">
+        <button
+          onClick={handleSetAndContinue}
+          disabled={!!peelError || !peelMass}
+          className="w-full py-4 rounded-2xl bg-gradient-to-r from-orange-500 to-amber-600 hover:from-orange-600 hover:to-amber-700 disabled:opacity-50 text-white font-bold text-lg shadow-xl shadow-orange-500/20 border border-orange-400/40 transition-all duration-200 cursor-pointer flex items-center justify-center gap-2"
+        >
+          <span>Set & Continue</span>
+          <Droplets className="w-5 h-5" />
+        </button>
+      </div>
+
+      {/* Step 3D: Confirmation Modal */}
+      {showModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="glass-panel max-w-lg w-full rounded-3xl p-8 border border-slate-700 shadow-2xl space-y-6 relative animate-in fade-in zoom-in-95 duration-200">
+            <button
+              onClick={() => setShowModal(false)}
+              className="absolute top-4 right-4 text-slate-400 hover:text-white p-2 rounded-lg hover:bg-slate-800"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="w-14 h-14 rounded-2xl bg-blue-500/10 border border-blue-500/20 text-blue-400 flex items-center justify-center">
+              <Droplets className="w-7 h-7" />
+            </div>
+
+            <div className="space-y-3">
+              <h3 className="text-2xl font-bold text-white">Reactor Water Load Calculation</h3>
+              <div className="p-4 rounded-2xl bg-blue-500/10 border border-blue-500/30 text-blue-100 text-sm space-y-2">
+                <p className="font-medium text-base">
+                  Please load the reactor with <span className="font-bold text-blue-300 underline text-lg">{calculatedWater} mL</span> of water.
+                </p>
+                <div className="text-xs text-blue-300/80 font-mono pt-1">
+                  Math: Peel Mass ({peelMass} g) × LSR (1:{lsr}) = {calculatedWater} mL
+                </div>
+              </div>
+              <p className="text-slate-300 text-sm font-medium pt-2">
+                Is the reactor loaded and ready?
+              </p>
+            </div>
+
+            {/* Modal Actions */}
+            <div className="flex items-center gap-4 pt-2">
+              <button
+                onClick={() => setShowModal(false)}
+                className="flex-1 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 font-semibold text-sm transition-colors"
+              >
+                Cancel Run
+              </button>
+              <button
+                onClick={handleConfirmStart}
+                className="flex-1 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-bold text-sm shadow-lg shadow-emerald-500/20 border border-emerald-400/30 transition-all flex items-center justify-center gap-2"
+              >
+                <CheckCircle className="w-4 h-4" />
+                <span>Ready / Start Run</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
