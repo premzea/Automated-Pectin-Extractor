@@ -40,20 +40,34 @@ from scipy.optimize import minimize
 
 BASE_DIR = Path(__file__).resolve().parent
 DB_PATH = BASE_DIR / "pectin_extractor.db"
+SIM_DB_PATH = BASE_DIR / "pectin_extractor_sim.db"
 FRONTEND_DIR = BASE_DIR.parent / "frontend"
 
 
-def get_db() -> sqlite3.Connection:
-    conn = sqlite3.connect(DB_PATH)
+def get_db(is_simulated: bool = False) -> sqlite3.Connection:
+    path = SIM_DB_PATH if is_simulated else DB_PATH
+    conn = sqlite3.connect(path)
     conn.row_factory = sqlite3.Row
     return conn
 
 
-def init_db() -> None:
-    conn = get_db()
+def init_db(is_simulated: bool = False) -> None:
+    conn = get_db(is_simulated)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS runs (
+            run_id TEXT PRIMARY KEY,
+            device_id TEXT NOT NULL,
+            status TEXT NOT NULL,
+            config_json TEXT,
+            start_time TEXT NOT NULL,
+            end_time TEXT
+        )
+    """)
     conn.execute("""
         CREATE TABLE IF NOT EXISTS readings (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
+            run_id TEXT,
+            device_id TEXT NOT NULL,
             timestamp_utc TEXT NOT NULL,
             timestamp_arduino INTEGER,
             reactor_T_C REAL, heater_T_C REAL, cooler_T_C REAL,
@@ -65,6 +79,17 @@ def init_db() -> None:
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             timestamp_utc TEXT NOT NULL,
             message TEXT, value TEXT
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS aliquots (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            run_id TEXT NOT NULL,
+            sample_id TEXT NOT NULL,
+            timestamp_utc TEXT NOT NULL,
+            t_aliquot_min REAL,
+            reactor_T_C REAL,
+            pH REAL
         )
     """)
     conn.execute("""
@@ -227,26 +252,45 @@ class DSDAnalyzer:
 
 class ConnectionManager:
     def __init__(self):
-        self.arduino_ws: Optional[WebSocket] = None
         self.frontend_clients: set[WebSocket] = set()
+        self.arduino_clients = {}
 
-    async def connect_arduino(self, ws: WebSocket):
-        await ws.accept()
-        self.arduino_ws = ws
-        print("[INFO] Arduino relay connected")
+    async def connect_frontend(self, websocket: WebSocket):
+        await websocket.accept()
+        self.frontend_clients.add(websocket)
 
-    def disconnect_arduino(self):
-        self.arduino_ws = None
-        print("[INFO] Arduino relay disconnected")
+    def disconnect_frontend(self, websocket: WebSocket):
+        self.frontend_clients.discard(websocket)
 
-    async def connect_frontend(self, ws: WebSocket):
-        await ws.accept()
-        self.frontend_clients.add(ws)
-        print(f"[INFO] frontend client connected ({len(self.frontend_clients)} total)")
+    async def connect_arduino(self, websocket: WebSocket, device_id: str):
+        await websocket.accept()
+        self.arduino_clients[device_id] = websocket
+        
+        # Restore state if there's an active run for this device
+        try:
+            conn = get_db(is_simulated=True)
+            active_sim = conn.execute("SELECT * FROM runs WHERE device_id = ? AND status = 'RUNNING'", (device_id,)).fetchone()
+            conn.close()
+            
+            conn = get_db(is_simulated=False)
+            active_real = conn.execute("SELECT * FROM runs WHERE device_id = ? AND status = 'RUNNING'", (device_id,)).fetchone()
+            conn.close()
+            
+            active = active_sim or active_real
+            if active:
+                run = dict(active)
+                config = json.loads(run.get("config_json", "{}"))
+                await self.send_command_to_arduino(device_id, {
+                    "command": "START_RUN",
+                    "run_id": run["run_id"],
+                    "config": config
+                })
+        except Exception as e:
+            print(f"[ERROR] Syncing state to arduino: {e}")
 
-    def disconnect_frontend(self, ws: WebSocket):
-        self.frontend_clients.discard(ws)
-        print(f"[INFO] frontend client disconnected ({len(self.frontend_clients)} total)")
+    def disconnect_arduino(self, device_id: str):
+        if device_id in self.arduino_clients:
+            del self.arduino_clients[device_id]
 
     async def broadcast_to_frontend(self, message: dict):
         dead = []
@@ -258,16 +302,15 @@ class ConnectionManager:
         for ws in dead:
             self.frontend_clients.discard(ws)
 
-    async def send_command_to_arduino(self, command: dict) -> bool:
-        if self.arduino_ws is None:
-            return False
-        try:
-            await self.arduino_ws.send_text(json.dumps(command))
-            return True
-        except Exception:
-            self.disconnect_arduino()
-            return False
-
+    async def send_command_to_arduino(self, device_id: str, command: dict) -> bool:
+        ws = self.arduino_clients.get(device_id)
+        if ws:
+            try:
+                await ws.send_text(json.dumps(command))
+                return True
+            except Exception:
+                return False
+        return False
 
 manager = ConnectionManager()
 app = FastAPI(title="Pectin Extractor Backend")
@@ -371,26 +414,31 @@ async def get_reactor_data(request: Request):
 
 @app.on_event("startup")
 async def on_startup():
-    init_db()
+    init_db(is_simulated=False)
+    init_db(is_simulated=True)
 
 
 # ---------------------------------------------------------------------
 # WebSocket endpoints
 # ---------------------------------------------------------------------
 
-@app.websocket("/ws/arduino")
-async def ws_arduino(websocket: WebSocket):
-    await manager.connect_arduino(websocket)
+@app.websocket("/ws/arduino/{device_id}")
+async def ws_arduino(websocket: WebSocket, device_id: str):
+    await manager.connect_arduino(websocket, device_id)
     try:
         while True:
             raw = await websocket.receive_text()
             try:
                 data = json.loads(raw)
+                data["device_id"] = device_id
             except json.JSONDecodeError:
                 continue
-            await handle_arduino_message(data)
+            try:
+                await handle_arduino_message(data)
+            except Exception as e:
+                print(f"[ERROR] Error handling arduino message: {e}")
     except WebSocketDisconnect:
-        manager.disconnect_arduino()
+        manager.disconnect_arduino(device_id)
 
 
 @app.websocket("/ws/frontend")
@@ -406,14 +454,15 @@ async def ws_frontend(websocket: WebSocket):
 async def handle_arduino_message(data: dict) -> None:
     kind = data.get("kind")
     ts = datetime.now(timezone.utc).isoformat()
+    is_sim = data.get("is_simulated", False)
 
     if kind == "telemetry":
-        conn = get_db()
+        conn = get_db(is_simulated=is_sim)
         conn.execute(
             """INSERT INTO readings
-               (timestamp_utc, timestamp_arduino, reactor_T_C, heater_T_C, cooler_T_C, pH, lux, conductivity)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-            (ts, data.get("timestamp_arduino"), data.get("reactor_T_C"), data.get("heater_T_C"),
+               (run_id, device_id, timestamp_utc, timestamp_arduino, reactor_T_C, heater_T_C, cooler_T_C, pH, lux, conductivity)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (data.get("run_id"), data.get("device_id"), ts, data.get("timestamp_arduino"), data.get("reactor_T_C"), data.get("heater_T_C"),
              data.get("cooler_T_C"), data.get("pH"), data.get("lux"), data.get("conductivity")),
         )
         conn.commit()
@@ -421,7 +470,7 @@ async def handle_arduino_message(data: dict) -> None:
         await manager.broadcast_to_frontend({"kind": "telemetry", **data})
 
     elif kind == "status":
-        conn = get_db()
+        conn = get_db(is_simulated=is_sim)
         conn.execute(
             "INSERT INTO status_events (timestamp_utc, message, value) VALUES (?, ?, ?)",
             (ts, data.get("message"), data.get("value")),
@@ -548,8 +597,8 @@ async def list_optimization_runs():
 
 
 @app.get("/api/readings/recent")
-async def recent_readings(limit: int = 100):
-    conn = get_db()
+async def recent_readings(limit: int = 100, is_simulated: bool = False):
+    conn = get_db(is_simulated=is_simulated)
     rows = conn.execute(
         "SELECT * FROM readings ORDER BY id DESC LIMIT ?", (limit,)
     ).fetchall()
@@ -565,8 +614,133 @@ if FRONTEND_DIR.exists():
     app.mount("/app", StaticFiles(directory=str(FRONTEND_DIR), html=True), name="frontend")
 
 
+
+
+
+class SimParametersRequest(BaseModel):
+    device_id: str
+    temperature_noise: float
+    ph_noise: float
+    temperature_bias: float
+    ph_bias: float
+    scenario: str = "perfect"
+
+@app.post("/api/sim/parameters")
+async def set_sim_parameters(req: SimParametersRequest):
+    ok = await manager.send_command_to_arduino(req.device_id, {
+        "command": "UPDATE_SIM_PARAMS",
+        "temperature_noise": req.temperature_noise,
+        "ph_noise": req.ph_noise,
+        "temperature_bias": req.temperature_bias,
+        "ph_bias": req.ph_bias,
+        "scenario": req.scenario
+    })
+    if not ok:
+        raise HTTPException(503, "Simulation engine (mock_arduino) is not connected via WebSocket")
+    return {"status": "sent"}
+
+
+# ---------------------------------------------------------------------
+# REST endpoints - Runs Management
+# ---------------------------------------------------------------------
+class StartRunRequest(BaseModel):
+    device_id: str
+    run_id: str
+    is_simulated: bool = False
+    config: dict = {}
+
+@app.post("/api/runs/start")
+async def start_run(req: StartRunRequest):
+    conn = get_db(is_simulated=req.is_simulated)
+    # create run
+    conn.execute(
+        "INSERT INTO runs (run_id, device_id, status, config_json, start_time) VALUES (?, ?, ?, ?, ?)",
+        (req.run_id, req.device_id, "RUNNING", json.dumps(req.config), datetime.now(timezone.utc).isoformat())
+    )
+    conn.commit()
+    conn.close()
+    
+    # notify hardware/sim
+    ok = await manager.send_command_to_arduino(req.device_id, {
+        "command": "START_RUN",
+        "run_id": req.run_id,
+        "config": req.config
+    })
+    
+    return {"status": "success", "run_id": req.run_id, "device_connected": ok}
+
+@app.post("/api/runs/{run_id}/stop")
+async def stop_run(run_id: str, is_simulated: bool = False, device_id: str = ""):
+    conn = get_db(is_simulated=is_simulated)
+    conn.execute(
+        "UPDATE runs SET status = 'COMPLETED', end_time = ? WHERE run_id = ?",
+        (datetime.now(timezone.utc).isoformat(), run_id)
+    )
+    conn.commit()
+    conn.close()
+    
+    # notify hardware/sim
+    if device_id:
+        await manager.send_command_to_arduino(device_id, {
+            "command": "STOP"
+        })
+    
+    return {"status": "success", "run_id": run_id}
+
+
+@app.post("/api/runs/{run_id}/delete")
+async def delete_run(run_id: str, is_simulated: bool = False, device_id: str = ""):
+    conn = get_db(is_simulated=is_simulated)
+    conn.execute("DELETE FROM runs WHERE run_id = ?", (run_id,))
+    conn.execute("DELETE FROM readings WHERE run_id = ?", (run_id,))
+    conn.commit()
+    conn.close()
+    
+    if device_id:
+        await manager.send_command_to_arduino(device_id, {
+            "command": "STOP"
+        })
+    return {"status": "success", "run_id": run_id}
+
+@app.get("/api/runs/active")
+async def get_active_runs():
+    # we return active runs from both DBs
+    active = []
+    for is_sim in [False, True]:
+        conn = get_db(is_simulated=is_sim)
+        rows = conn.execute("SELECT * FROM runs WHERE status = 'RUNNING'").fetchall()
+        conn.close()
+        for r in rows:
+            d = dict(r)
+            d["is_simulated"] = is_sim
+            active.append(d)
+    return active
+
+
+class AliquotRequest(BaseModel):
+    run_id: str
+    t_aliquot_min: float
+    is_simulated: bool = False
+
+@app.post("/api/run/aliquot")
+async def take_aliquot(req: AliquotRequest):
+    conn = get_db(is_simulated=req.is_simulated)
+    # get latest telemetry
+    latest = conn.execute("SELECT reactor_T_C, pH FROM readings WHERE run_id = ? ORDER BY id DESC LIMIT 1", (req.run_id,)).fetchone()
+    t_c = latest[0] if latest else 25.0
+    ph = latest[1] if latest else 4.0
+    
+    import uuid
+    sample_id = str(uuid.uuid4())[:8]
+    conn.execute(
+        "INSERT INTO aliquots (run_id, sample_id, timestamp_utc, t_aliquot_min, reactor_T_C, pH) VALUES (?, ?, ?, ?, ?, ?)",
+        (req.run_id, sample_id, datetime.now(timezone.utc).isoformat(), req.t_aliquot_min, t_c, ph)
+    )
+    conn.commit()
+    conn.close()
+    return {"status": "recorded", "sample_id": sample_id, "t_aliquot_min": req.t_aliquot_min, "T": round(t_c, 2), "pH": round(ph, 2)}
+
 if __name__ == "__main__":
     import uvicorn
     print("[INFO] Starting PassionFruit Pectin Extractor API Server on http://127.0.0.1:5000...")
     uvicorn.run("main:app", host="127.0.0.1", port=5000, reload=True)
-

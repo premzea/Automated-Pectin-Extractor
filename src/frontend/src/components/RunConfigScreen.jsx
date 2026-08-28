@@ -7,6 +7,7 @@ export default function RunConfigScreen({ mode, onStartRun }) {
   const [peelMass, setPeelMass] = useState(40);
   const [peelError, setPeelError] = useState('');
   const [runName, setRunName] = useState(`Batch-${new Date().toISOString().slice(0, 10)}-${Math.floor(Math.random() * 90 + 10)}`);
+  const [isSimulated, setIsSimulated] = useState(true);
 
   // Parameter State
   const [ripeness, setRipeness] = useState(3); // 1-5 scale (3 = Midpoint)
@@ -73,6 +74,7 @@ export default function RunConfigScreen({ mode, onStartRun }) {
     const configData = {
       runName,
       mode,
+      isSimulated,
       peelMass: parseFloat(peelMass),
       time: Number(time),
       peakYieldTime: Number(peakYieldTime || Math.round(Number(time) * 0.85)),
@@ -96,13 +98,31 @@ export default function RunConfigScreen({ mode, onStartRun }) {
         <div className="border-b border-slate-800 pb-4 flex items-center justify-between">
           <div>
             <span className="text-xs font-semibold uppercase tracking-wider text-orange-400">
-              {mode === 'experiment' ? 'Manual Setup' : 'DSD Algorithmic Sizing'}
+              Manual Setup
             </span>
             <h2 className="text-3xl font-bold text-white tracking-tight mt-1">Run Configuration</h2>
           </div>
 
-          <div className="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-xs font-mono text-slate-300">
-            Mode: <span className="text-orange-400 font-bold capitalize">{mode}</span>
+          <div className="flex flex-col items-end gap-2">
+            <div className="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-xs font-mono text-slate-300">
+              Mode: <span className="text-orange-400 font-bold capitalize">Bayesian Extraction</span>
+            </div>
+            
+            {/* Simulation Toggle */}
+            <label className="flex items-center gap-2 cursor-pointer group">
+              <span className={`text-xs font-bold font-mono transition-colors ${!isSimulated ? 'text-emerald-400' : 'text-slate-500'}`}>Hardware Mode</span>
+              <div className="relative">
+                <input 
+                  type="checkbox" 
+                  className="sr-only" 
+                  checked={isSimulated}
+                  onChange={() => setIsSimulated(!isSimulated)}
+                />
+                <div className={`block w-10 h-5 rounded-full transition-colors ${isSimulated ? 'bg-orange-500' : 'bg-slate-700'}`}></div>
+                <div className={`dot absolute left-1 top-1 bg-white w-3 h-3 rounded-full transition-transform ${isSimulated ? 'transform translate-x-5' : ''}`}></div>
+              </div>
+              <span className={`text-xs font-bold font-mono transition-colors ${isSimulated ? 'text-orange-400' : 'text-slate-500'}`}>Simulation Mode</span>
+            </label>
           </div>
         </div>
 

@@ -1,25 +1,42 @@
-import React, { useState, useEffect } from 'react';
-import { Timer, AlertOctagon, Activity, ShieldAlert, Check, AlertTriangle, FastForward, Server } from 'lucide-react';
-import { generateNextSensorReading } from '../test/mockData';
+import React, { useState, useEffect, useRef } from 'react';
+import { Timer, Activity, ShieldAlert, Check, AlertTriangle, FastForward, Sliders } from 'lucide-react';
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 
 export default function ActiveRunScreen({ runConfig, onFinishRun, onCancelRun }) {
-  // Timer state
-  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [elapsedSeconds, setElapsedSeconds] = useState(() => {
+    if (runConfig.startTime) {
+      const start = new Date(runConfig.startTime);
+      const now = new Date();
+      return Math.max(0, Math.floor((now - start) / 1000));
+    }
+    return 0;
+  });
   
-  // Sensor stream table state (holds latest 5 readings)
-  const [sensorReadings, setSensorReadings] = useState([]);
-  const [liveYield, setLiveYield] = useState(runConfig.estYield || 11.5);
+  // Real-time chart data
+  const [chartData, setChartData] = useState([]);
+  const dataBufferRef = useRef([]);
+  const totalPointsRef = useRef(0); // To throttle state updates
+  
+  // Latest reading for the table
+  const [latestReading, setLatestReading] = useState(null);
+  
+  const [aliquots, setAliquots] = useState([]);
   const [isBackendConnected, setIsBackendConnected] = useState(false);
 
-  // Intercept Modal States
+  // Digital Twin Sliders
+  const [simParams, setSimParams] = useState({
+    temperature_noise: 0.1,
+    ph_noise: 0.05,
+    temperature_bias: 0.0,
+    ph_bias: 0.0,
+    scenario: 'Perfect Conditions'
+  });
+
   const [showPhRemovalModal, setShowPhRemovalModal] = useState(false);
   const [phRemovedConfirmed, setPhRemovedConfirmed] = useState(false);
-  
-  // Stop Run Countdown State
   const [isStoppingRun, setIsStoppingRun] = useState(false);
-  const [stopCountdown, setStopCountdown] = useState(120); // 2 minutes (120 seconds)
+  const [stopCountdown, setStopCountdown] = useState(120);
 
-  // Format seconds to HH:MM:SS
   const formatTime = (totalSecs) => {
     const hrs = Math.floor(totalSecs / 3600);
     const mins = Math.floor((totalSecs % 3600) / 60);
@@ -27,100 +44,111 @@ export default function ActiveRunScreen({ runConfig, onFinishRun, onCancelRun })
     return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   };
 
-  // Main run timer & sensor streaming loop
+  const updateSimParams = async (newParams) => {
+    setSimParams(newParams);
+    try {
+      await fetch('http://127.0.0.1:5000/api/sim/parameters', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({...newParams, device_id: runConfig.deviceId})
+      });
+    } catch (e) {
+      console.error("Failed to update sim params", e);
+    }
+  };
+
+  const handleTakeAliquot = async () => {
+    try {
+      const response = await fetch('http://127.0.0.1:5000/api/run/aliquot', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          run_id: runConfig.runName,
+          t_aliquot_min: elapsedSeconds / 60,
+          is_simulated: runConfig.isSimulated
+        })
+      });
+      if (response.ok) {
+        const data = await response.json();
+        setAliquots(prev => [...prev, { ...data, time: formatTime(elapsedSeconds) }]);
+      }
+    } catch (error) {
+      console.error("Aliquot error", error);
+    }
+  };
+
+  // Timer
   useEffect(() => {
     if (isStoppingRun) return;
+    const timerInterval = setInterval(() => setElapsedSeconds(prev => prev + 1), 1000);
+    return () => clearInterval(timerInterval);
+  }, [isStoppingRun]);
 
-    const timerInterval = setInterval(() => {
-      setElapsedSeconds((prev) => prev + 1);
-    }, 1000);
-
-    const fetchSensorSnapshot = async () => {
-      const mins = Math.floor(elapsedSeconds / 60);
-      const secs = elapsedSeconds % 60;
-      const timeStr = `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-
-      let snapshot = null;
-
+  // WebSocket Connection & Throttling
+  useEffect(() => {
+    const ws = new WebSocket('ws://127.0.0.1:5000/ws/frontend');
+    
+    ws.onopen = () => setIsBackendConnected(true);
+    ws.onclose = () => setIsBackendConnected(false);
+    
+    ws.onmessage = (event) => {
       try {
-        const response = await fetch('http://127.0.0.1:5000/api/reactor-data', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            pH: runConfig.ph,
-            T: runConfig.temp,
-            ET: runConfig.time,
-            LSR: runConfig.lsr
-          })
-        });
-
-        if (response.ok) {
-          const data = await response.json();
-          if (data && data.sensors) {
-            setIsBackendConnected(true);
-            if (data.predicted_yield !== undefined) {
-              setLiveYield(data.predicted_yield);
-            }
-            snapshot = {
-              time: timeStr,
-              ph: data.sensors.pH ?? runConfig.ph,
-              temp: data.sensors.temperature ?? runConfig.temp,
-              conductimeter: data.sensors.conductivity,
-              turbidity: data.sensors.turbidity
+        const data = JSON.parse(event.data);
+        if (data.kind === 'telemetry') {
+            const ms = data.timestamp_arduino;
+            const pt = {
+              time: (totalPointsRef.current * 0.1).toFixed(1) + 's',
+              measured_temp: data.reactor_T_C,
+              measured_ph: data.pH,
+              true_temp: data.true?.temperature,
+              true_ph: data.true?.pH
             };
-          }
+            dataBufferRef.current.push(pt);
+            totalPointsRef.current += 1;
+            
+            // Keep buffer reasonable
+            if (dataBufferRef.current.length > 200) {
+              dataBufferRef.current = dataBufferRef.current.slice(-200);
+            }
         }
-      } catch (error) {
-        setIsBackendConnected(false);
-      }
-
-      if (!snapshot) {
-        snapshot = generateNextSensorReading(runConfig, elapsedSeconds);
-      }
-
-      setSensorReadings((prev) => [snapshot, ...prev].slice(0, 5));
+      } catch (e) {}
     };
 
-    fetchSensorSnapshot();
-    const sensorInterval = setInterval(fetchSensorSnapshot, 2000);
+    // Throttle rendering to 2Hz
+    const renderInterval = setInterval(() => {
+      if (dataBufferRef.current.length > 0) {
+        setChartData([...dataBufferRef.current]);
+        setLatestReading(dataBufferRef.current[dataBufferRef.current.length - 1]);
+      }
+    }, 500); // 2Hz
 
     return () => {
-      clearInterval(timerInterval);
-      clearInterval(sensorInterval);
+      ws.close();
+      clearInterval(renderInterval);
     };
-  }, [elapsedSeconds, isStoppingRun, runConfig]);
+  }, []);
 
-  // Mock trigger for pH meter removal alert after 4 seconds
+  
+  // Sync initial sim params to backend once connected
   useEffect(() => {
-    if (!phRemovedConfirmed && elapsedSeconds === 4) {
-      setShowPhRemovalModal(true);
+    if (isBackendConnected && runConfig.isSimulated) {
+      updateSimParams(simParams);
     }
-  }, [elapsedSeconds, phRemovedConfirmed]);
+  }, [isBackendConnected]);
 
-  // Stop run 2-minute countdown timer logic
+  // Stop Run Countdown
   useEffect(() => {
     if (!isStoppingRun) return;
-
     if (stopCountdown <= 0) {
-      onFinishRun(); // Redirect to main screen upon timer completion
+      onFinishRun();
       return;
     }
-
-    const countdownInterval = setInterval(() => {
-      setStopCountdown((prev) => prev - 1);
-    }, 1000);
-
+    const countdownInterval = setInterval(() => setStopCountdown(prev => prev - 1), 1000);
     return () => clearInterval(countdownInterval);
   }, [isStoppingRun, stopCountdown, onFinishRun]);
 
-  const handleStopRunClick = () => {
-    setIsStoppingRun(true);
-  };
-
   return (
-    <div className="flex-1 max-w-6xl w-full mx-auto p-6 space-y-6 flex flex-col justify-between relative">
-      
-      {/* Top Header Controls: Active Timer (Top Left) & Stop Run (Top Right) */}
+    <div className="flex-1 max-w-7xl w-full mx-auto p-6 space-y-6 flex flex-col relative">
       <div className="glass-card p-4 rounded-2xl border border-slate-800 flex items-center justify-between shadow-lg">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-orange-500/10 border border-orange-500/30 text-orange-400 flex items-center justify-center">
@@ -128,202 +156,176 @@ export default function ActiveRunScreen({ runConfig, onFinishRun, onCancelRun })
           </div>
           <div>
             <span className="text-[11px] font-mono uppercase tracking-wider text-slate-400">Elapsed Time</span>
-            <div className="text-2xl font-bold font-mono text-white tracking-wider">
-              {formatTime(elapsedSeconds)}
-            </div>
+            <div className="text-2xl font-bold font-mono text-white tracking-wider">{formatTime(elapsedSeconds)}</div>
           </div>
         </div>
-
         <div className="flex items-center gap-3">
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-mono">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
             Active Batch: {runConfig.runName}
           </span>
-
-          <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono border ${
-            isBackendConnected 
-              ? 'bg-blue-500/10 border-blue-500/30 text-blue-400'
-              : 'bg-slate-800 border-slate-700 text-slate-400'
-          }`}>
-            <Server className="w-3.5 h-3.5" />
-            <span>{isBackendConnected ? 'Python API Connected' : 'Local Standalone Mode'}</span>
-          </span>
-        </div>
-
-        {/* Top Right Stop Run Button */}
-        <button
-          onClick={handleStopRunClick}
-          className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-red-600/90 hover:bg-red-600 text-white font-bold text-sm border border-red-500 shadow-lg shadow-red-600/20 hover:scale-102 active:scale-95 transition-all cursor-pointer"
-        >
-          <AlertOctagon className="w-4 h-4" />
-          <span>Stop Run</span>
-        </button>
-      </div>
-
-      {/* Row 1: Estimated Values Summary Card (Peel Mass in 1st Column) */}
-      <div className="glass-card p-5 rounded-2xl border border-slate-800 space-y-3">
-        <div className="flex items-center justify-between border-b border-slate-800 pb-2">
-          <h3 className="text-sm font-semibold text-slate-300">Target Parameters (Estimated Values)</h3>
-          <span className="text-xs text-purple-300 font-mono">
-            Projected Yield: <strong className="text-purple-400 text-sm">{liveYield}%</strong> | LSR = 1:{runConfig.lsr}
-          </span>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs font-mono">
-            <thead>
-              <tr className="text-orange-400 border-b border-slate-800">
-                <th className="py-2 px-3 font-bold bg-orange-500/10 rounded-l-lg">Peel Mass</th>
-                <th className="py-2 px-3">Extraction Time</th>
-                <th className="py-2 px-3 text-purple-300">Peak Yield Time</th>
-                <th className="py-2 px-3">Target pH</th>
-                <th className="py-2 px-3">Temperature</th>
-                <th className="py-2 px-3">LSR</th>
-                <th className="py-2 px-3">Fruit Ripeness</th>
-                <th className="py-2 px-3 bg-slate-900/50 rounded-r-lg">Water Load</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr className="text-white border-b border-slate-800/40">
-                <td className="py-3 px-3 font-bold text-orange-300 text-sm bg-orange-500/5">
-                  {runConfig.peelMass} g
-                </td>
-                <td className="py-3 px-3">{runConfig.time} min</td>
-                <td className="py-3 px-3 text-purple-300 font-bold">{runConfig.peakYieldTime || Math.round(runConfig.time * 0.85)} min</td>
-                <td className="py-3 px-3">{runConfig.ph}</td>
-                <td className="py-3 px-3">{runConfig.temp} °C</td>
-                <td className="py-3 px-3">1:{runConfig.lsr}</td>
-                <td className="py-3 px-3">{runConfig.ripeness}</td>
-                <td className="py-3 px-3 text-blue-300 font-bold bg-slate-900/50">{runConfig.waterAmount} mL</td>
-              </tr>
-            </tbody>
-          </table>
+          <button onClick={handleTakeAliquot} className="px-5 py-2.5 rounded-xl bg-blue-500 hover:bg-blue-600 text-white font-bold text-xs shadow-lg shadow-blue-500/20">
+            Take Aliquot (OED)
+          </button>
+          <button onClick={() => setIsStoppingRun(true)} className="px-5 py-2.5 rounded-xl bg-red-500 hover:bg-red-600 text-white font-bold text-xs shadow-lg shadow-red-500/20">
+            Stop Run
+          </button>
         </div>
       </div>
 
-      {/* Row 2: Live Sensor Readings Title & Streaming Table */}
-      <div className="glass-card p-6 rounded-2xl border border-slate-800 space-y-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Activity className="w-5 h-5 text-orange-400 animate-spin-slow" />
-            <h3 className="text-lg font-bold text-white tracking-tight">Sensor Readings</h3>
+      <div className="grid grid-cols-12 gap-6">
+        {/* Main Charts - 8 Cols */}
+        <div className="col-span-12 lg:col-span-8 space-y-6">
+          <div className="glass-card p-6 rounded-2xl border border-slate-800 space-y-4">
+             <div className="flex items-center gap-3">
+              <Activity className="w-5 h-5 text-orange-400 animate-spin-slow" />
+              <h3 className="text-lg font-bold text-white">Digital Twin Telemetry</h3>
+              <span className="text-xs text-slate-400 ml-auto">{isBackendConnected ? "WS: Connected" : "WS: Disconnected"}</span>
+            </div>
+            
+            <div className="h-64 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={chartData}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
+                  <XAxis dataKey="time" stroke="#94a3b8" />
+                  <YAxis domain={['auto', 'auto']} stroke="#94a3b8" />
+                  <Tooltip contentStyle={{ backgroundColor: '#0f172a', border: 'none' }} />
+                  <Legend />
+                  <Line type="monotone" dataKey="measured_temp" stroke="#f97316" strokeWidth={2} name="Measured T (°C)" dot={false} />
+                  <Line type="monotone" dataKey="true_temp" stroke="#22d3ee" strokeDasharray="5 5" strokeWidth={2} name="True T (°C)" dot={false} />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+            <div className="h-64 w-full mt-4">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={chartData}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
+                  <XAxis dataKey="time" stroke="#94a3b8" />
+                  <YAxis domain={['auto', 'auto']} stroke="#94a3b8" />
+                  <Tooltip contentStyle={{ backgroundColor: '#0f172a', border: 'none' }} />
+                  <Legend />
+                  <Line type="monotone" dataKey="measured_ph" stroke="#8b5cf6" strokeWidth={2} name="Measured pH" dot={false} />
+                  <Line type="monotone" dataKey="true_ph" stroke="#22d3ee" strokeDasharray="5 5" strokeWidth={2} name="True pH" dot={false} />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
           </div>
-          <span className="text-xs text-slate-400 font-mono bg-slate-900 px-3 py-1 rounded-full border border-slate-800">
-            {isBackendConnected ? 'Live Python 2s Telemetry Stream' : 'Streaming Simulated Telemetry (Latest 5)'}
-          </span>
-        </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs font-mono">
-            <thead>
-              <tr className="text-slate-400 border-b border-slate-800 bg-slate-900/60">
-                <th className="py-2.5 px-4 rounded-l-lg">Time</th>
-                <th className="py-2.5 px-4">pH</th>
-                <th className="py-2.5 px-4">Temperature (°C)</th>
-                <th className="py-2.5 px-4">Conductimeter (µS/cm)</th>
-                <th className="py-2.5 px-4 rounded-r-lg">Turbidity (NTU)</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-800/50">
-              {sensorReadings.length === 0 ? (
-                <tr>
-                  <td colSpan="5" className="py-6 text-center text-slate-500">
-                    Initializing sensor connection...
-                  </td>
-                </tr>
-              ) : (
-                sensorReadings.map((row, idx) => (
-                  <tr
-                    key={idx}
-                    className={`transition-colors ${
-                      idx === 0 ? 'bg-orange-500/10 text-white font-bold' : 'text-slate-300'
-                    }`}
-                  >
-                    <td className="py-3 px-4 font-semibold text-orange-400">{row.time}</td>
-                    <td className="py-3 px-4">{row.ph}</td>
-                    <td className="py-3 px-4">{row.temp} °C</td>
-                    <td className="py-3 px-4">{row.conductimeter} µS/cm</td>
-                    <td className="py-3 px-4">{row.turbidity} NTU</td>
+          <div className="glass-card p-6 rounded-2xl border border-slate-800">
+             <h3 className="text-lg font-bold text-white mb-4">Aliquots Taken</h3>
+             <table className="w-full text-left text-xs font-mono">
+                <thead>
+                  <tr className="text-slate-400 border-b border-slate-800">
+                    <th className="py-2 px-4">Sample ID</th>
+                    <th className="py-2 px-4">Time</th>
+                    <th className="py-2 px-4">pH</th>
+                    <th className="py-2 px-4">Temp (°C)</th>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* pH Meter Removal Intercept Modal */}
-      {showPhRemovalModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="glass-panel max-w-md w-full rounded-3xl p-6 border border-amber-500/40 shadow-2xl space-y-6 animate-in zoom-in-95">
-            <div className="w-12 h-12 rounded-2xl bg-amber-500/20 border border-amber-500/40 text-amber-400 flex items-center justify-center">
-              <AlertTriangle className="w-6 h-6" />
-            </div>
-
-            <div className="space-y-2">
-              <h3 className="text-xl font-bold text-white">pH Meter Removal Required</h3>
-              <p className="text-amber-200 text-sm p-3 rounded-xl bg-amber-500/10 border border-amber-500/20">
-                Please remove the pH meter from the reactor to avoid acid degradation.
-              </p>
-            </div>
-
-            <div className="flex items-center gap-3 pt-2">
-              <button
-                onClick={onCancelRun}
-                className="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold"
-              >
-                Cancel Run
-              </button>
-              <button
-                onClick={() => {
-                  setShowPhRemovalModal(false);
-                  setPhRemovedConfirmed(true);
-                }}
-                className="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs flex items-center justify-center gap-1.5 shadow-lg shadow-amber-500/20"
-              >
-                <Check className="w-4 h-4" />
-                <span>pH Meter Removed</span>
-              </button>
-            </div>
+                </thead>
+                <tbody>
+                  {aliquots.map((row, idx) => (
+                    <tr key={idx} className="text-slate-300">
+                      <td className="py-2 px-4 text-blue-400">{row.sample_id}</td>
+                      <td className="py-2 px-4">{row.time}</td>
+                      <td className="py-2 px-4">{row.pH || row.ph}</td>
+                      <td className="py-2 px-4">{row.T || row.temp}</td>
+                    </tr>
+                  ))}
+                </tbody>
+             </table>
           </div>
         </div>
-      )}
 
-      {/* Stop Run Sequence Full-Screen Notification State */}
-      {isStoppingRun && (
-        <div className="fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-xl flex items-center justify-center p-6 text-center">
-          <div className="max-w-md w-full space-y-8 animate-in fade-in">
-            <div className="w-20 h-20 mx-auto rounded-3xl bg-red-500/10 border border-red-500/30 text-red-500 flex items-center justify-center">
-              <ShieldAlert className="w-10 h-10 animate-bounce" />
-            </div>
+        {/* Sidebar Controls - 4 Cols */}
+        <div className="col-span-12 lg:col-span-4 space-y-6">
+          
+          {runConfig.isSimulated && (
+            <div className="glass-card p-6 rounded-2xl border border-blue-500/30 space-y-5 bg-blue-900/10">
+              <div className="flex items-center gap-2">
+                <Sliders className="w-5 h-5 text-blue-400" />
+                <h3 className="text-lg font-bold text-blue-100">Digital Twin Panel</h3>
+              </div>
 
-            <div className="space-y-3">
-              <h2 className="text-3xl font-extrabold text-white">Stopping Run... Please wait.</h2>
-              <p className="text-slate-400 text-sm">
-                Cooling system down and preparing batch safe shutdown sequence.
-              </p>
-            </div>
+              <div className="space-y-4">
+                <div>
+                  <label className="text-xs text-slate-400 mb-1 block">Bad Day Scenario</label>
+                  <select 
+                    className="w-full bg-slate-900 border border-slate-700 text-white rounded-lg p-2 text-sm"
+                    value={simParams.scenario}
+                    onChange={(e) => updateSimParams({...simParams, scenario: e.target.value})}
+                  >
+                    <option value="Perfect Conditions">Perfect Conditions</option>
+                    <option value="Thermocouple Drift">Thermocouple Drift</option>
+                    <option value="Probe Degradation">pH Probe Degradation</option>
+                    <option value="Heater Lag">Heater Lag</option>
+                  </select>
+                </div>
 
-            {/* 2-minute Countdown Display */}
-            <div className="p-6 rounded-3xl bg-slate-900 border border-slate-800 space-y-2">
-              <span className="text-xs uppercase font-mono text-slate-400">Cooldown Remaining</span>
-              <div className="text-5xl font-mono font-extrabold text-red-400">
-                {formatTime(stopCountdown)}
+                <div>
+                  <label className="text-xs text-slate-400 flex justify-between">
+                    <span>Temp Noise (σ)</span>
+                    <span className="text-orange-400">{simParams.temperature_noise}</span>
+                  </label>
+                  <input type="range" min="0" max="5" step="0.1" 
+                    value={simParams.temperature_noise} 
+                    onChange={(e) => updateSimParams({...simParams, temperature_noise: parseFloat(e.target.value)})}
+                    className="w-full accent-orange-500" />
+                </div>
+
+                <div>
+                  <label className="text-xs text-slate-400 flex justify-between">
+                    <span>Temp Bias (°C)</span>
+                    <span className="text-orange-400">{simParams.temperature_bias}</span>
+                  </label>
+                  <input type="range" min="-5" max="5" step="0.1" 
+                    value={simParams.temperature_bias} 
+                    onChange={(e) => updateSimParams({...simParams, temperature_bias: parseFloat(e.target.value)})}
+                    className="w-full accent-orange-500" />
+                </div>
+
+                <div>
+                  <label className="text-xs text-slate-400 flex justify-between">
+                    <span>pH Noise (σ)</span>
+                    <span className="text-purple-400">{simParams.ph_noise}</span>
+                  </label>
+                  <input type="range" min="0" max="0.5" step="0.01" 
+                    value={simParams.ph_noise} 
+                    onChange={(e) => updateSimParams({...simParams, ph_noise: parseFloat(e.target.value)})}
+                    className="w-full accent-purple-500" />
+                </div>
+
+                <div>
+                  <label className="text-xs text-slate-400 flex justify-between">
+                    <span>pH Bias</span>
+                    <span className="text-purple-400">{simParams.ph_bias}</span>
+                  </label>
+                  <input type="range" min="-1.5" max="1.5" step="0.05" 
+                    value={simParams.ph_bias} 
+                    onChange={(e) => updateSimParams({...simParams, ph_bias: parseFloat(e.target.value)})}
+                    className="w-full accent-purple-500" />
+                </div>
               </div>
             </div>
+          )}
 
-            {/* Testing skip button convenience */}
-            <button
-              onClick={() => onFinishRun()}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white text-xs font-mono transition-colors"
-            >
-              <FastForward className="w-3.5 h-3.5" />
-              <span>Skip Countdown (Test Mode)</span>
-            </button>
-          </div>
+          {latestReading && (
+            <div className="glass-card p-6 rounded-2xl border border-slate-800">
+               <h3 className="text-sm font-bold text-slate-400 mb-4 uppercase tracking-wider">Latest Measured</h3>
+               <div className="space-y-3 font-mono text-xl text-white">
+                 <div className="flex justify-between border-b border-slate-800 pb-2">
+                   <span>Temp</span>
+                   <span className="text-orange-400">{latestReading.measured_temp.toFixed(2)} °C</span>
+                 </div>
+                 <div className="flex justify-between pb-2">
+                   <span>pH</span>
+                   <span className="text-purple-400">{latestReading.measured_ph.toFixed(2)}</span>
+                 </div>
+               </div>
+            </div>
+          )}
+
         </div>
-      )}
-
+      </div>
     </div>
   );
 }

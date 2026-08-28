@@ -1,11 +1,9 @@
 import React, { useState } from 'react';
 import Header from './components/Header';
 import MainScreen from './components/MainScreen';
-import NewRunScreen from './components/NewRunScreen';
 import RunConfigScreen from './components/RunConfigScreen';
 import ActiveRunScreen from './components/ActiveRunScreen';
 import PastRunsScreen from './components/PastRunsScreen';
-import { INITIAL_PAST_RUNS } from './test/mockData';
 
 export default function App() {
   // Navigation State: 'main' | 'new_run_select' | 'run_config' | 'active_run' | 'past_runs'
@@ -19,7 +17,29 @@ export default function App() {
   const [activeRunConfig, setActiveRunConfig] = useState(null);
 
   // Past Runs Database State
-  const [pastRuns, setPastRuns] = useState(INITIAL_PAST_RUNS);
+  const [pastRuns, setPastRuns] = useState([]);
+  
+  // Active Runs from Backend
+  const [activeRuns, setActiveRuns] = useState([]);
+
+  React.useEffect(() => {
+    const fetchActiveRuns = async () => {
+      try {
+        const res = await fetch("http://127.0.0.1:5000/api/runs/active");
+        if (res.ok) {
+          const runs = await res.json();
+          setActiveRuns(runs);
+        }
+      } catch (e) {
+        console.error("Failed to fetch active runs", e);
+      }
+    };
+    fetchActiveRuns();
+    // Poll every 5s on main screen
+    const interval = setInterval(fetchActiveRuns, 5000);
+    return () => clearInterval(interval);
+  }, []);
+
 
   // Navigate to a new screen and track navigation history
   const navigateTo = (nextScreen) => {
@@ -47,16 +67,43 @@ export default function App() {
   };
 
   // Start active run from Screen 3
-  const handleStartActiveRun = (configData) => {
-    setActiveRunConfig(configData);
+  const handleStartActiveRun = async (configData) => {
+    // Generate run id
+    const runId = `RUN-${new Date().getFullYear()}-${Math.floor(Math.random() * 900 + 100)}`;
+    const deviceId = configData.isSimulated ? "SIM-1" : "ESP32-1";
+    
+    // Call backend
+    try {
+        await fetch("http://127.0.0.1:5000/api/runs/start", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                device_id: deviceId,
+                run_id: runId,
+                is_simulated: configData.isSimulated,
+                config: configData
+            })
+        });
+    } catch (e) {
+        console.error(e);
+    }
+    
+    setActiveRunConfig({ ...configData, runName: runId, deviceId: deviceId });
     navigateTo('active_run');
   };
 
   // Complete Active Run (Stop Run countdown finished)
-  const handleFinishActiveRun = () => {
+  const handleFinishActiveRun = async () => {
     if (activeRunConfig) {
+      try {
+        await fetch(`http://127.0.0.1:5000/api/runs/${activeRunConfig.runName}/stop?is_simulated=${activeRunConfig.isSimulated}&device_id=${activeRunConfig.deviceId}`, {
+          method: "POST"
+        });
+      } catch (e) {
+        console.error(e);
+      }
       const newRunRecord = {
-        id: `RUN-${new Date().getFullYear()}-${Math.floor(Math.random() * 900 + 100)}`,
+        id: activeRunConfig.runName,
         date: new Date().toISOString().slice(0, 10),
         name: activeRunConfig.runName,
         estimated: {
@@ -71,14 +118,11 @@ export default function App() {
         },
         results: {
           peelMass: activeRunConfig.peelMass,
-          pectinMass: Number((activeRunConfig.peelMass * 0.11).toFixed(2)),
-          quality: "High Grade (DE 65%)",
-          yield: 11.0
+          pectinMass: 0,
+          quality: "Pending Analysis",
+          yield: 0
         },
-        sensorLogs: [
-          { timestamp: "12:00:00", ph: activeRunConfig.ph, temp: activeRunConfig.temp, conductimeter: 2.45, turbidity: 18.5 },
-          { timestamp: "12:05:00", ph: activeRunConfig.ph + 0.01, temp: activeRunConfig.temp + 0.2, conductimeter: 2.48, turbidity: 18.9 }
-        ]
+        sensorLogs: []
       };
 
       setPastRuns((prev) => [newRunRecord, ...prev]);
@@ -90,6 +134,33 @@ export default function App() {
   };
 
   // Update past run details (from editing in PastRunsScreen)
+
+  const handleDeactivateRun = async (run) => {
+    try {
+      await fetch(`http://127.0.0.1:5000/api/runs/${run.run_id}/stop?is_simulated=${run.is_simulated}&device_id=${run.device_id}`, { method: "POST" });
+      const res = await fetch("http://127.0.0.1:5000/api/runs/active");
+      if (res.ok) {
+          const runs = await res.json();
+          setActiveRuns(runs);
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const handleDeleteRun = async (run) => {
+    try {
+      await fetch(`http://127.0.0.1:5000/api/runs/${run.run_id}/delete?is_simulated=${run.is_simulated}&device_id=${run.device_id}`, { method: "POST" });
+      const res = await fetch("http://127.0.0.1:5000/api/runs/active");
+      if (res.ok) {
+          const runs = await res.json();
+          setActiveRuns(runs);
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
   const handleUpdatePastRun = (updatedRun) => {
     setPastRuns((prev) =>
       prev.map((run) => (run.id === updatedRun.id ? updatedRun : run))
@@ -108,11 +179,16 @@ export default function App() {
       {/* Screen Views Controller */}
       <main className="flex-1 flex flex-col justify-center">
         {currentScreen === 'main' && (
-          <MainScreen onNavigate={navigateTo} />
-        )}
-
-        {currentScreen === 'new_run_select' && (
-          <NewRunScreen onSelectMode={handleSelectMode} />
+          <MainScreen onNavigate={navigateTo} activeRuns={activeRuns} onDeactivateRun={handleDeactivateRun} onDeleteRun={handleDeleteRun} onResumeRun={(run) => {
+            setActiveRunConfig({
+              ...JSON.parse(run.config_json || "{}"),
+              runName: run.run_id,
+              isSimulated: run.is_simulated,
+              deviceId: run.device_id,
+              startTime: run.start_time
+            });
+            navigateTo('active_run');
+          }} />
         )}
 
         {currentScreen === 'run_config' && (
