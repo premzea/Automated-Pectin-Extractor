@@ -33,22 +33,12 @@ export default function Header({ currentScreen, onBack, onNavigate }) {
           </div>
         </div>
 
-        {/* Right Section: Past Runs or Status */}
+        {/* Right Section: System Online Status */}
         <div className="w-1/4 flex items-center justify-end">
-          {isMainScreen ? (
-            <button
-              onClick={() => onNavigate('past_runs')}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-800 hover:bg-orange-600/20 text-slate-200 hover:text-orange-300 border border-slate-700 hover:border-orange-500/50 transition-all duration-200 text-sm font-medium shadow-sm group cursor-pointer"
-            >
-              <Database className="w-4 h-4 text-orange-400 group-hover:scale-110 transition-transform" />
-              <span>Past Runs</span>
-            </button>
-          ) : (
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-800/50 border border-slate-700/50 text-xs text-slate-400 font-mono">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-              <span>System Online</span>
-            </div>
-          )}
+          <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-800/50 border border-slate-700/50 text-xs text-slate-400 font-mono">
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+            <span>System Online</span>
+          </div>
         </div>
       </div>
     </header>
