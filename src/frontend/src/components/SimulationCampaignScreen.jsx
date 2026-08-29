@@ -251,7 +251,7 @@ export default function SimulationCampaignScreen() {
               These are the "true" kinetic parameters running in the physical ODE simulator. The Bayesian Engine has no direct access to these.
             </p>
             <div className="grid grid-cols-2 gap-y-3 gap-x-4 text-sm mb-4">
-              {['k_ref_ext', 'Ea_ext', 'k_ref_hyd', 'Ea_hyd', 'k_ref_deg', 'Ea_deg', 'alpha'].map((key) => (
+              {['k_ref_ext', 'Ea_ext', 'alpha', 'k_ref_hyd', 'Ea_hyd', 'k_ref_deg', 'Ea_deg', 'k_ref_de', 'Ea_de'].map((key) => (
                 <div key={key} className="flex flex-col">
                   <span className="text-slate-500 font-mono text-xs truncate" title={key}>{key}</span>
                   <span className="text-emerald-300 font-medium">{status.true_params[key] ? status.true_params[key].toExponential(2) : 'N/A'}</span>
