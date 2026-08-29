@@ -525,35 +525,37 @@ export default function SimulationCampaignScreen({ initialState }) {
                 Run a high-density offline MCMC chain to automatically discover and plot correlation ridges.
               </p>
             </div>
-            <button
-              onClick={handleRunAnalysis}
-              disabled={analysisStatus === 'loading'}
-              className={`px-6 py-3 rounded-lg font-bold flex items-center gap-2 transition-all shadow-lg ${
-                analysisStatus === 'loading'
-                  ? 'bg-rose-900/50 text-rose-300 cursor-not-allowed'
-                  : 'bg-rose-600 hover:bg-rose-500 text-white shadow-rose-900/50 hover:shadow-rose-500/50'
-              }`}
-            >
-              {analysisStatus === 'loading' ? (
-                <>
-                  <Loader2 className="w-5 h-5 animate-spin" />
-                  <span>Generating KDE Plot (10s)...</span>
-                </>
-              ) : analysisStatus === 'complete' ? (
-                <>
-                  <CheckCircle2 className="w-5 h-5" />
-                  <span>Analysis Complete</span>
-                </>
-              ) : (
-                <>
-                  <Play className="w-5 h-5 fill-current" />
-                  <span>Run Identifiability Analysis</span>
-                </>
-              )}
-            </button>
+            {!isReviewMode && (
+              <button
+                onClick={handleRunAnalysis}
+                disabled={analysisStatus === 'loading'}
+                className={`px-6 py-3 rounded-lg font-bold flex items-center gap-2 transition-all shadow-lg ${
+                  analysisStatus === 'loading'
+                    ? 'bg-rose-900/50 text-rose-300 cursor-not-allowed'
+                    : 'bg-rose-600 hover:bg-rose-500 text-white shadow-rose-900/50 hover:shadow-rose-500/50'
+                }`}
+              >
+                {analysisStatus === 'loading' ? (
+                  <>
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                    <span>Generating KDE Plot (10s)...</span>
+                  </>
+                ) : analysisStatus === 'complete' ? (
+                  <>
+                    <CheckCircle2 className="w-5 h-5" />
+                    <span>Analysis Complete</span>
+                  </>
+                ) : (
+                  <>
+                    <Play className="w-5 h-5 fill-current" />
+                    <span>Run Identifiability Analysis</span>
+                  </>
+                )}
+              </button>
+            )}
           </div>
 
-          {analysisStatus === 'complete' && analysisData && (
+          {analysisData ? (
             <div className="mt-6 flex flex-col items-center animate-in fade-in slide-in-from-bottom-4 duration-700">
               <div className="flex gap-4 mb-6">
                 {analysisData.top_pairs.map((pair, idx) => (
@@ -571,7 +573,12 @@ export default function SimulationCampaignScreen({ initialState }) {
                 />
               </div>
             </div>
-          )}
+          ) : isReviewMode ? (
+            <div className="text-center py-8 text-slate-500">
+              <p className="text-sm">Identifiability analysis was not run before this campaign was saved.</p>
+              <p className="text-xs mt-1 text-slate-600">Complete a new campaign and run the analysis step to save it with the plot.</p>
+            </div>
+          ) : null}
         </div>
       )}
 
