@@ -701,6 +701,49 @@ async def analyze_campaign():
     except Exception as e:
         raise HTTPException(500, f"Analysis failed: {str(e)}")
 
+
+# ---------------------------------------------------------------------
+# Campaign persistence endpoints
+# ---------------------------------------------------------------------
+
+class CampaignSaveRequest(BaseModel):
+    model_id: str
+    final_mape: float
+    state_json: str
+
+@app.post("/api/campaign/save")
+async def save_campaign(req: CampaignSaveRequest):
+    campaign_id = f"CAMP-{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}"
+    conn = get_db()
+    conn.execute(
+        "INSERT OR REPLACE INTO campaigns (campaign_id, timestamp_utc, model_id, final_mape, state_json) VALUES (?, ?, ?, ?, ?)",
+        (campaign_id, datetime.now(timezone.utc).isoformat(), req.model_id, req.final_mape, req.state_json)
+    )
+    conn.commit()
+    conn.close()
+    return {"campaign_id": campaign_id}
+
+@app.get("/api/campaign/list")
+async def list_campaigns():
+    conn = get_db()
+    c = conn.cursor()
+    c.execute("SELECT campaign_id, timestamp_utc, model_id, final_mape FROM campaigns ORDER BY timestamp_utc DESC")
+    rows = c.fetchall()
+    conn.close()
+    return [{"campaign_id": r[0], "timestamp_utc": r[1], "model_id": r[2], "final_mape": r[3]} for r in rows]
+
+@app.get("/api/campaign/{campaign_id}")
+async def get_campaign(campaign_id: str):
+    conn = get_db()
+    c = conn.cursor()
+    c.execute("SELECT state_json FROM campaigns WHERE campaign_id = ?", (campaign_id,))
+    row = c.fetchone()
+    conn.close()
+    if not row:
+        raise HTTPException(404, "Campaign not found")
+    return json.loads(row[0])
+
+
 # ---------------------------------------------------------------------
 # Serve the frontend SPA
 # ---------------------------------------------------------------------
