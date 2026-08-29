@@ -7,6 +7,7 @@ import ReviewRunScreen from './components/ReviewRunScreen';
 import PastRunsScreen from './components/PastRunsScreen';
 import SimulationCampaignScreen from './components/SimulationCampaignScreen';
 import PastCampaignsScreen from './components/PastCampaignsScreen';
+import KineticSandboxScreen from './components/KineticSandboxScreen';
 
 export default function App() {
   // Navigation State: 'main' | 'new_run_select' | 'run_config' | 'active_run' | 'past_runs' | 'simulation_campaign'
@@ -287,6 +288,19 @@ export default function App() {
                     }
                 } catch (e) { console.error(e); }
              }}
+          />
+        )}
+
+        {currentScreen === 'kinetic_sandbox' && (
+          <KineticSandboxScreen
+            onTransferToRun={(scenario) => {
+              setPrefilledRunConfig(scenario);
+              navigateTo('run_config');
+            }}
+            onBack={() => {
+              setScreenHistory(['main']);
+              setCurrentScreen('main');
+            }}
           />
         )}
       </main>
