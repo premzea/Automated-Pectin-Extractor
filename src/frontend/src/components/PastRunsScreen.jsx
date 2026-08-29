@@ -41,7 +41,7 @@ export default function PastRunsScreen({
     setShowSensorLogModal(true);
     setIsLoadingLogs(true);
     try {
-      const res = await fetch(`http://127.0.0.1:5000/api/runs/${run.id}/readings?is_simulated=${run.is_simulated}`);
+      const res = await fetch(`http://127.0.0.1:5000/api/runs/${run.id}/readings?is_simulated=${run.is_simulated}&max_points=100`);
       if (res.ok) {
         const data = await res.json();
         if (data.length > 0) {

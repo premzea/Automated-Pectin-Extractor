@@ -874,10 +874,17 @@ async def get_recent_runs(limit: int = 100):
     return recent[:limit]
 
 @app.get("/api/runs/{run_id}/readings")
-async def get_run_readings(run_id: str, is_simulated: bool = False):
+async def get_run_readings(run_id: str, is_simulated: bool = False, max_points: int = 250):
     conn = get_db(is_simulated=is_simulated)
     rows = conn.execute("SELECT * FROM readings WHERE run_id = ? ORDER BY timestamp_utc ASC", (run_id,)).fetchall()
     conn.close()
+    total = len(rows)
+    if max_points and total > max_points:
+        step = max(1, total // max_points)
+        sampled = [dict(rows[i]) for i in range(0, total, step)]
+        if total > 0 and (not sampled or dict(rows[-1]) != sampled[-1]):
+            sampled.append(dict(rows[-1]))
+        return sampled
     return [dict(r) for r in rows]
 
 

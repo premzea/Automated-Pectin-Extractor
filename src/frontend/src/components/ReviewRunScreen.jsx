@@ -10,7 +10,7 @@ export default function ReviewRunScreen({ runConfig, onBack }) {
   useEffect(() => {
     const fetchHistory = async () => {
       try {
-        const res = await fetch(`http://127.0.0.1:5000/api/runs/${runConfig.runName}/readings?is_simulated=${runConfig.isSimulated}`);
+        const res = await fetch(`http://127.0.0.1:5000/api/runs/${runConfig.runName}/readings?is_simulated=${runConfig.isSimulated}&max_points=250`);
         if (res.ok) {
           const data = await res.json();
           // Transform for Recharts: ensure time is in minutes from start
@@ -145,7 +145,7 @@ export default function ReviewRunScreen({ runConfig, onBack }) {
                   <ReferenceLine y={runConfig.temp} yAxisId="left" stroke="#34d399" strokeDasharray="3 3" opacity={0.3} />
                   <ReferenceLine y={runConfig.ph} yAxisId="right" stroke="#60a5fa" strokeDasharray="3 3" opacity={0.3} />
                   
-                  <Line yAxisId="left" type="monotone" dataKey="t_c" name="Temperature (°C)" stroke="#34d399" strokeWidth={2} dot={false} isAnimationActive={false} />
+                  <Line yAxisId="left" type="linear" dataKey="t_c" name="Temperature (°C)" stroke="#34d399" strokeWidth={2} dot={false} isAnimationActive={false} />
                   <Line yAxisId="right" type="stepAfter" dataKey="ph" name="pH" stroke="#60a5fa" strokeWidth={2} dot={false} isAnimationActive={false} />
                 </LineChart>
               </ResponsiveContainer>
@@ -175,10 +175,10 @@ export default function ReviewRunScreen({ runConfig, onBack }) {
                       formatter={(val) => (typeof val === 'number' ? val.toFixed(4) : val)}
                     />
                     <Legend wrapperStyle={{ paddingTop: '20px' }} />
-                    <Line type="monotone" dataKey="p_matrix" name="Protopectin" stroke="#94a3b8" strokeWidth={2} dot={false} isAnimationActive={false} />
-                    <Line type="monotone" dataKey="p_sol" name="Soluble Pectin" stroke="#34d399" strokeWidth={3} dot={false} isAnimationActive={false} />
-                    <Line type="monotone" dataKey="p_low_mw" name="Degraded (Low MW)" stroke="#fbbf24" strokeWidth={2} dot={false} isAnimationActive={false} />
-                    <Line type="monotone" dataKey="p_loss" name="Monomers/Loss" stroke="#f87171" strokeWidth={2} dot={false} isAnimationActive={false} />
+                    <Line type="linear" dataKey="p_matrix" name="Protopectin" stroke="#94a3b8" strokeWidth={2} dot={false} isAnimationActive={false} />
+                    <Line type="linear" dataKey="p_sol" name="Soluble Pectin" stroke="#34d399" strokeWidth={3} dot={false} isAnimationActive={false} />
+                    <Line type="linear" dataKey="p_low_mw" name="Degraded (Low MW)" stroke="#fbbf24" strokeWidth={2} dot={false} isAnimationActive={false} />
+                    <Line type="linear" dataKey="p_loss" name="Monomers/Loss" stroke="#f87171" strokeWidth={2} dot={false} isAnimationActive={false} />
                   </LineChart>
                 </ResponsiveContainer>
               </div>
