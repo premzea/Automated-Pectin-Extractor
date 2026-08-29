@@ -161,6 +161,7 @@ async def ws_client(device_id="SIM-1", time_warp=10.0):
                             sim.t_c = 25.0
                             config = data.get("config", {})
                             sim.target_temp = float(config.get("temp", 80.0))
+                            sim.ph = float(config.get("ph", 2.0))
                             sim.c_citric = float(config.get("C_citric", 0.05))
                             sim.d50_um = float(config.get("d50_um", 300.0))
                         elif cmd == "STOP":
