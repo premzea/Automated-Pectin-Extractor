@@ -2,20 +2,30 @@ import React, { useState, useEffect } from 'react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area, ReferenceLine, ScatterChart, Scatter } from 'recharts';
 import { Play, Loader2, CheckCircle2, BrainCircuit, Target, BookOpen } from 'lucide-react';
 
-export default function SimulationCampaignScreen() {
-  const [status, setStatus] = useState(null);
-  const [initialStatus, setInitialStatus] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [history, setHistory] = useState([]);
-  const [campaignComplete, setCampaignComplete] = useState(false);
-  const [analysisStatus, setAnalysisStatus] = useState('idle');
-  const [analysisData, setAnalysisData] = useState(null);
-  const [models, setModels] = useState([]);
-  const [selectedModel, setSelectedModel] = useState("v1.3-full");
-  const [setupLoading, setSetupLoading] = useState(true);
+let _cachedState = null;
 
+export default function SimulationCampaignScreen() {
+  const [status, setStatus] = useState(_cachedState?.status || null);
+  const [initialStatus, setInitialStatus] = useState(_cachedState?.initialStatus || null);
+  const [loading, setLoading] = useState(false);
+  const [history, setHistory] = useState(_cachedState?.history || []);
+  const [campaignComplete, setCampaignComplete] = useState(_cachedState?.campaignComplete || false);
+  const [analysisStatus, setAnalysisStatus] = useState(_cachedState?.analysisStatus || 'idle');
+  const [analysisData, setAnalysisData] = useState(_cachedState?.analysisData || null);
+  const [models, setModels] = useState(_cachedState?.models || []);
+  const [selectedModel, setSelectedModel] = useState(_cachedState?.selectedModel || "v1.3-full");
+  const [setupLoading, setSetupLoading] = useState(_cachedState?.setupLoading === undefined ? true : _cachedState.setupLoading);
+
+  // Sync state to cache
+  useEffect(() => {
+    _cachedState = {
+      status, initialStatus, history, campaignComplete, 
+      analysisStatus, analysisData, models, selectedModel, setupLoading
+    };
+  }, [status, initialStatus, history, campaignComplete, analysisStatus, analysisData, models, selectedModel, setupLoading]);
 
   useEffect(() => {
+    if (models.length > 0) return; // already loaded from cache
     const fetchModels = async () => {
       try {
         const res = await fetch('http://127.0.0.1:5000/api/campaign/models');
@@ -29,7 +39,7 @@ export default function SimulationCampaignScreen() {
       }
     };
     fetchModels();
-  }, []);
+  }, [models.length]);
 
   const handleStartCampaign = async () => {
     setSetupLoading(true);
