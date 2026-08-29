@@ -11,15 +11,18 @@ export default function ActiveRunScreen({ runConfig, onFinishRun, onCancelRun })
     }
     return 0;
   });
-  
+
+  // Simulated reaction time (minutes) — tracks ODE time, reflecting time warp
+  const [simElapsedMins, setSimElapsedMins] = useState(0);
+
   // Real-time chart data
   const [chartData, setChartData] = useState([]);
   const dataBufferRef = useRef([]);
   const totalPointsRef = useRef(0); // To throttle state updates
-  
+
   // Latest reading for the table
   const [latestReading, setLatestReading] = useState(null);
-  
+
   const [aliquots, setAliquots] = useState([]);
   const [isBackendConnected, setIsBackendConnected] = useState(false);
 
@@ -35,10 +38,19 @@ export default function ActiveRunScreen({ runConfig, onFinishRun, onCancelRun })
   const [showPhRemovalModal, setShowPhRemovalModal] = useState(false);
   const [phRemovedConfirmed, setPhRemovedConfirmed] = useState(false);
 
+  // Format real elapsed seconds as HH:MM:SS
   const formatTime = (totalSecs) => {
     const hrs = Math.floor(totalSecs / 3600);
     const mins = Math.floor((totalSecs % 3600) / 60);
     const secs = totalSecs % 60;
+    return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  };
+
+  // Format simulated reaction time (minutes) as HH:MM:SS
+  const formatSimTime = (totalMins) => {
+    const hrs = Math.floor(totalMins / 60);
+    const mins = Math.floor(totalMins % 60);
+    const secs = Math.floor((totalMins * 60) % 60);
     return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   };
 
@@ -57,18 +69,20 @@ export default function ActiveRunScreen({ runConfig, onFinishRun, onCancelRun })
 
   const handleTakeAliquot = async () => {
     try {
+      const tAliquotMin = runConfig.isSimulated ? simElapsedMins : elapsedSeconds / 60;
       const response = await fetch('http://127.0.0.1:5000/api/run/aliquot', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           run_id: runConfig.runName,
-          t_aliquot_min: elapsedSeconds / 60,
+          t_aliquot_min: tAliquotMin,
           is_simulated: runConfig.isSimulated
         })
       });
       if (response.ok) {
         const data = await response.json();
-        setAliquots(prev => [...prev, { ...data, time: formatTime(elapsedSeconds) }]);
+        const timeDisplay = runConfig.isSimulated ? formatSimTime(simElapsedMins) : formatTime(elapsedSeconds);
+        setAliquots(prev => [...prev, { ...data, time: timeDisplay }]);
       }
     } catch (error) {
       console.error("Aliquot error", error);
@@ -91,9 +105,12 @@ export default function ActiveRunScreen({ runConfig, onFinishRun, onCancelRun })
           if (data.length > 0) {
             const startTs = new Date(data[0].timestamp_utc).getTime();
             const mapped = data.map(d => {
-              const t_min = (new Date(d.timestamp_utc).getTime() - startTs) / 60000;
+              let t_min = (new Date(d.timestamp_utc).getTime() - startTs) / 60000;
+              if (runConfig.isSimulated && d.timestamp_arduino !== undefined && d.timestamp_arduino !== null) {
+                t_min = d.timestamp_arduino / 60000;
+              }
               return {
-                time: t_min.toFixed(2) + 'm',
+                time: t_min.toFixed(1) + ' min',
                 measured_temp: d.reactor_T_C,
                 measured_ph: d.pH,
                 true_temp: d.reactor_T_C,
@@ -107,6 +124,9 @@ export default function ActiveRunScreen({ runConfig, onFinishRun, onCancelRun })
             dataBufferRef.current = mapped;
             setChartData(mapped);
             setLatestReading(mapped[mapped.length - 1]);
+            if (runConfig.isSimulated && data[data.length - 1].timestamp_arduino !== undefined) {
+              setSimElapsedMins(data[data.length - 1].timestamp_arduino / 60000);
+            }
           }
         }
       } catch (e) {
@@ -119,7 +139,6 @@ export default function ActiveRunScreen({ runConfig, onFinishRun, onCancelRun })
   // WebSocket Connection & Throttling
   useEffect(() => {
     const ws = new WebSocket('ws://127.0.0.1:5000/ws/frontend');
-    const runStartMs = runConfig.startTime ? new Date(runConfig.startTime).getTime() : Date.now();
     
     ws.onopen = () => setIsBackendConnected(true);
     ws.onclose = () => setIsBackendConnected(false);
@@ -128,11 +147,17 @@ export default function ActiveRunScreen({ runConfig, onFinishRun, onCancelRun })
       try {
         const data = JSON.parse(event.data);
         if (data.kind === 'telemetry') {
-            // Use real elapsed time from run start (in minutes) for x-axis
-            const nowMs = Date.now();
-            const t_min = (nowMs - runStartMs) / 60000;
+            // Use simulated reaction time from the ODE (reflects time warp)
+            // Falls back to wall-clock for real hardware (no sim_time_min)
+            const simMin = data.sim_time_min ?? null;
+            const timeLabel = simMin !== null
+              ? simMin.toFixed(1) + ' min'
+              : (Date.now() - (runConfig.startTime ? new Date(runConfig.startTime).getTime() : Date.now())) / 60000 + ' min';
+
+            if (simMin !== null) setSimElapsedMins(simMin);
+
             const pt = {
-              time: t_min.toFixed(2) + 'm',
+              time: timeLabel,
               measured_temp: data.reactor_T_C,
               measured_ph: data.pH,
               true_temp: data.true?.temperature,
@@ -183,8 +208,12 @@ export default function ActiveRunScreen({ runConfig, onFinishRun, onCancelRun })
             <Timer className="w-5 h-5 animate-pulse" />
           </div>
           <div>
-            <span className="text-[11px] font-mono uppercase tracking-wider text-slate-400">Elapsed Time</span>
-            <div className="text-2xl font-bold font-mono text-white tracking-wider">{formatTime(elapsedSeconds)}</div>
+            <span className="text-[11px] font-mono uppercase tracking-wider text-slate-400">
+              {runConfig.isSimulated ? "Reaction Time" : "Elapsed Time"}
+            </span>
+            <div className="text-2xl font-bold font-mono text-white tracking-wider">
+              {runConfig.isSimulated ? formatSimTime(simElapsedMins) : formatTime(elapsedSeconds)}
+            </div>
           </div>
         </div>
         <div className="flex items-center gap-3">

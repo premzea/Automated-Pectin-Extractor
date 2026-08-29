@@ -45,6 +45,7 @@ class PectinSimulator:
             k_ref_de=0.02,  Ea_de=45000.0,  n_de=1.0,
             gamma_citric=0.0, beta_mw=1.0
         )
+        self.sim_time_min = 0.0   # cumulative simulated reaction time (minutes)
         
     def euler_step(self, dt=0.1):
         if not self.is_running:
@@ -89,6 +90,9 @@ class PectinSimulator:
         self.p_low_mw = max(0, self.p_low_mw + dp_low_mw * dt)
         self.p_loss = max(0, self.p_loss + dp_loss * dt)
         
+        # Accumulate simulated reaction time
+        self.sim_time_min += dt
+        
     def get_telemetry(self):
         measured_t = self.t_c + random.gauss(0, self.noise_t) + self.bias_t
         measured_ph = self.ph + random.gauss(0, self.noise_ph) + self.bias_ph
@@ -97,7 +101,8 @@ class PectinSimulator:
             "device_id": self.device_id,
             "run_id": self.run_id,
             "is_simulated": True,
-            "timestamp_arduino": int(time.time() * 1000),
+            "timestamp_arduino": int(self.sim_time_min * 60 * 1000),
+            "sim_time_min": self.sim_time_min,
             "reactor_T_C": measured_t,
             "heater_T_C": measured_t + 5,
             "cooler_T_C": measured_t - 2,
@@ -148,8 +153,14 @@ async def ws_client(device_id="SIM-1", time_warp=10.0):
                             print(f"[MOCK] Received START_RUN: {data}")
                             sim.run_id = data.get("run_id")
                             sim.is_running = True
+                            sim.sim_time_min = 0.0
+                            sim.p_matrix = 1.0
+                            sim.p_sol = 0.0
+                            sim.p_low_mw = 0.0
+                            sim.p_loss = 0.0
+                            sim.t_c = 25.0
                             config = data.get("config", {})
-                            sim.target_temp = float(config.get("temp", 85.0))
+                            sim.target_temp = float(config.get("temp", 80.0))
                             sim.c_citric = float(config.get("C_citric", 0.05))
                             sim.d50_um = float(config.get("d50_um", 300.0))
                         elif cmd == "STOP":

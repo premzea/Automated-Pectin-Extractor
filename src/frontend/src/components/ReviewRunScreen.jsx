@@ -18,9 +18,12 @@ export default function ReviewRunScreen({ runConfig, onBack }) {
              const startTs = new Date(data[0].timestamp_utc).getTime();
              const mapped = data.map(d => {
                const currentTs = new Date(d.timestamp_utc).getTime();
-               const t_min = (currentTs - startTs) / 60000;
+               let t_min = (currentTs - startTs) / 60000;
+               if (runConfig.isSimulated && d.timestamp_arduino !== undefined && d.timestamp_arduino !== null) {
+                 t_min = d.timestamp_arduino / 60000;
+               }
                return {
-                 time: t_min,
+                 time: Number(t_min.toFixed(2)),
                  t_c: d.reactor_T_C,
                  ph: d.pH,
                  p_matrix: d.p_matrix || 0,
