@@ -166,8 +166,10 @@ async def ws_client(device_id="SIM-1"):
             REAL_TIME_DT_SECONDS = 0.1
             MODEL_DT_MINUTES = REAL_TIME_DT_SECONDS / 60.0
             
-            # (Optional) If you want it to run faster than real time, increase this multiplier
-            TIME_WARP = 1.0 
+            # TIME_WARP: how many simulated minutes pass per real second.
+            # 60 = 1 simulated hour per real minute (good for interactive testing).
+            # Set to 1 for true real-time (reactions visible over hours).
+            TIME_WARP = 60.0
             
             while True:
                 sim.euler_step(dt=MODEL_DT_MINUTES * TIME_WARP)

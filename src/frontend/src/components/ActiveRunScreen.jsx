@@ -81,9 +81,45 @@ export default function ActiveRunScreen({ runConfig, onFinishRun, onCancelRun })
     return () => clearInterval(timerInterval);
   }, []);
 
+  // Pre-load historical readings when resuming a run so chart isn't blank
+  useEffect(() => {
+    const loadHistory = async () => {
+      try {
+        const res = await fetch(`http://127.0.0.1:5000/api/runs/${runConfig.runName}/readings?is_simulated=${runConfig.isSimulated}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data.length > 0) {
+            const startTs = new Date(data[0].timestamp_utc).getTime();
+            const mapped = data.map(d => {
+              const t_min = (new Date(d.timestamp_utc).getTime() - startTs) / 60000;
+              return {
+                time: t_min.toFixed(2) + 'm',
+                measured_temp: d.reactor_T_C,
+                measured_ph: d.pH,
+                true_temp: d.reactor_T_C,
+                true_ph: d.pH,
+                p_matrix: d.p_matrix ?? null,
+                p_sol: d.p_sol ?? null,
+                p_low_mw: d.p_low_mw ?? null,
+                p_loss: d.p_loss ?? null,
+              };
+            });
+            dataBufferRef.current = mapped;
+            setChartData(mapped);
+            setLatestReading(mapped[mapped.length - 1]);
+          }
+        }
+      } catch (e) {
+        console.error("Failed to pre-load history", e);
+      }
+    };
+    if (runConfig.runName) loadHistory();
+  }, [runConfig.runName]);
+
   // WebSocket Connection & Throttling
   useEffect(() => {
     const ws = new WebSocket('ws://127.0.0.1:5000/ws/frontend');
+    const runStartMs = runConfig.startTime ? new Date(runConfig.startTime).getTime() : Date.now();
     
     ws.onopen = () => setIsBackendConnected(true);
     ws.onclose = () => setIsBackendConnected(false);
@@ -92,9 +128,11 @@ export default function ActiveRunScreen({ runConfig, onFinishRun, onCancelRun })
       try {
         const data = JSON.parse(event.data);
         if (data.kind === 'telemetry') {
-            const ms = data.timestamp_arduino;
+            // Use real elapsed time from run start (in minutes) for x-axis
+            const nowMs = Date.now();
+            const t_min = (nowMs - runStartMs) / 60000;
             const pt = {
-              time: (totalPointsRef.current * 0.1).toFixed(1) + 's',
+              time: t_min.toFixed(2) + 'm',
               measured_temp: data.reactor_T_C,
               measured_ph: data.pH,
               true_temp: data.true?.temperature,
@@ -108,8 +146,8 @@ export default function ActiveRunScreen({ runConfig, onFinishRun, onCancelRun })
             totalPointsRef.current += 1;
             
             // Keep buffer reasonable
-            if (dataBufferRef.current.length > 200) {
-              dataBufferRef.current = dataBufferRef.current.slice(-200);
+            if (dataBufferRef.current.length > 300) {
+              dataBufferRef.current = dataBufferRef.current.slice(-300);
             }
         }
       } catch (e) {}
