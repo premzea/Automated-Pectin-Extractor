@@ -28,6 +28,9 @@ export default function App() {
   // Campaign Review State
   const [reviewCampaignState, setReviewCampaignState] = useState(null);
 
+  // Pre-filled Run Configuration (e.g. from Campaign Optimizer)
+  const [prefilledRunConfig, setPrefilledRunConfig] = useState(null);
+
   React.useEffect(() => {
     const fetchRecentRuns = async () => {
       try {
@@ -49,7 +52,10 @@ export default function App() {
 
   // Navigate to a new screen and track navigation history
   const navigateTo = (nextScreen) => {
-    if (nextScreen === 'main') setReviewCampaignState(null);
+    if (nextScreen === 'main') {
+      setReviewCampaignState(null);
+      setPrefilledRunConfig(null);
+    }
     setScreenHistory((prev) => [...prev, nextScreen]);
     setCurrentScreen(nextScreen);
   };
@@ -203,6 +209,7 @@ export default function App() {
           <RunConfigScreen
             mode={selectedMode}
             onStartRun={handleStartActiveRun}
+            initialConfig={prefilledRunConfig}
           />
         )}
 
@@ -259,7 +266,13 @@ export default function App() {
         )}
         
         {currentScreen === 'simulation_campaign' && (
-          <SimulationCampaignScreen initialState={reviewCampaignState} />
+          <SimulationCampaignScreen 
+            initialState={reviewCampaignState} 
+            onLaunchOptimizedRun={(recipe) => {
+              setPrefilledRunConfig(recipe);
+              navigateTo('run_config');
+            }}
+          />
         )}
         
         {currentScreen === 'past_campaigns' && (

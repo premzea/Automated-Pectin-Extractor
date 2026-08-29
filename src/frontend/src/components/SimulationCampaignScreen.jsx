@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area, ReferenceLine, ScatterChart, Scatter } from 'recharts';
-import { Play, Loader2, CheckCircle2, BrainCircuit, Target, BookOpen, FastForward, Pause } from 'lucide-react';
+import { Play, Loader2, CheckCircle2, BrainCircuit, Target, BookOpen, FastForward, Pause, Sparkles, ArrowRight, X } from 'lucide-react';
 
-export default function SimulationCampaignScreen({ initialState }) {
+export default function SimulationCampaignScreen({ initialState, onLaunchOptimizedRun }) {
   // If initialState is provided, we are in review mode (read-only from DB). Otherwise, active mode.
   const isReviewMode = !!initialState;
   
@@ -21,6 +21,36 @@ export default function SimulationCampaignScreen({ initialState }) {
   // Auto-run full campaign state
   const [isAutoRunning, setIsAutoRunning] = useState(false);
   const stopAutoRunRef = useRef(false);
+
+  // Recipe Optimization from Posteriors state
+  const [optRecipeLoading, setOptRecipeLoading] = useState(false);
+  const [optRecipeData, setOptRecipeData] = useState(null);
+  const [showRecipeModal, setShowRecipeModal] = useState(false);
+
+  const handleOptimizeRecipe = async () => {
+    if (!status?.posterior_means) return;
+    setOptRecipeLoading(true);
+    try {
+      const res = await fetch('http://127.0.0.1:5000/api/campaign/optimize-recipe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model_id: selectedModel,
+          posterior_means: status.posterior_means,
+          target_de_min: 0.65
+        })
+      });
+      if (res.ok) {
+        const recipe = await res.json();
+        setOptRecipeData(recipe);
+        setShowRecipeModal(true);
+      }
+    } catch (e) {
+      console.error("Failed to optimize recipe", e);
+    } finally {
+      setOptRecipeLoading(false);
+    }
+  };
 
   useEffect(() => {
     if (models.length > 0) return;
@@ -458,10 +488,30 @@ export default function SimulationCampaignScreen({ initialState }) {
               )}
 
               {campaignComplete && (
-                <div className="px-6 py-4 rounded-xl font-bold text-base flex items-center gap-2.5 h-[60px] bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-                  <CheckCircle2 className="w-5 h-5" />
-                  <span>Campaign Complete</span>
-                </div>
+                <>
+                  <button
+                    onClick={handleOptimizeRecipe}
+                    disabled={optRecipeLoading}
+                    className="px-6 py-4 rounded-xl font-bold text-base bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white shadow-[0_0_20px_rgba(16,185,129,0.3)] transition-all flex items-center gap-2.5 h-[60px] cursor-pointer"
+                    title="Compute optimal reactor recipe from posterior parameters"
+                  >
+                    {optRecipeLoading ? (
+                      <>
+                        <Loader2 className="w-5 h-5 animate-spin" />
+                        <span>Optimizing...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="w-5 h-5 fill-current" />
+                        <span>Optimize Recipe & Start Batch</span>
+                      </>
+                    )}
+                  </button>
+                  <div className="px-5 py-4 rounded-xl font-bold text-sm flex items-center gap-2 h-[60px] bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>Complete</span>
+                  </div>
+                </>
               )}
             </div>
           </div>
@@ -655,6 +705,91 @@ export default function SimulationCampaignScreen({ initialState }) {
               <p className="text-xs mt-1 text-slate-600">Complete a new campaign and run the analysis step to save it with the plot.</p>
             </div>
           ) : null}
+        </div>
+      )}
+
+      {/* Recipe Optimization Modal */}
+      {showRecipeModal && optRecipeData && (
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="glass-panel max-w-xl w-full rounded-3xl p-8 border border-emerald-900/60 shadow-2xl space-y-6 relative animate-in fade-in zoom-in-95 duration-200">
+            <button
+              onClick={() => setShowRecipeModal(false)}
+              className="absolute top-4 right-4 text-slate-400 hover:text-white p-2 rounded-lg hover:bg-slate-800 cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="flex items-center gap-4 border-b border-slate-800 pb-4">
+              <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 flex items-center justify-center">
+                <Sparkles className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="text-2xl font-extrabold text-white">Optimal Reactor Recipe</h3>
+                <p className="text-xs text-slate-400">Derived from Bayesian posterior parameters ({selectedModel})</p>
+              </div>
+            </div>
+
+            <p className="text-sm text-slate-300 leading-relaxed bg-slate-900/60 p-4 rounded-xl border border-slate-800">
+              {optRecipeData.explanation}
+            </p>
+
+            <div className="grid grid-cols-3 gap-4">
+              <div className="bg-slate-900/80 p-4 rounded-xl border border-slate-800 text-center">
+                <span className="text-[11px] font-mono text-slate-400 uppercase">Target Temp</span>
+                <div className="text-2xl font-bold font-mono text-orange-400 mt-1">{optRecipeData.optimal_temp}°C</div>
+              </div>
+              <div className="bg-slate-900/80 p-4 rounded-xl border border-slate-800 text-center">
+                <span className="text-[11px] font-mono text-slate-400 uppercase">Target pH</span>
+                <div className="text-2xl font-bold font-mono text-purple-400 mt-1">{optRecipeData.optimal_ph}</div>
+              </div>
+              <div className="bg-slate-900/80 p-4 rounded-xl border border-slate-800 text-center">
+                <span className="text-[11px] font-mono text-slate-400 uppercase">Auto-Stop Time</span>
+                <div className="text-2xl font-bold font-mono text-emerald-400 mt-1">{optRecipeData.optimal_time} min</div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div className="bg-emerald-950/20 border border-emerald-800/40 p-4 rounded-xl flex items-center justify-between">
+                <span className="text-xs text-slate-300 font-medium">Est. Pectin Yield:</span>
+                <span className="text-base font-bold font-mono text-emerald-400">{optRecipeData.est_yield}%</span>
+              </div>
+              <div className="bg-purple-950/20 border border-purple-800/40 p-4 rounded-xl flex items-center justify-between">
+                <span className="text-xs text-slate-300 font-medium">Est. Quality (DE):</span>
+                <span className="text-base font-bold font-mono text-purple-400">{optRecipeData.est_quality}</span>
+              </div>
+            </div>
+
+            <div className="flex gap-4 pt-2">
+              <button
+                onClick={() => setShowRecipeModal(false)}
+                className="flex-1 py-3.5 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm transition-colors cursor-pointer"
+              >
+                Close
+              </button>
+              <button
+                onClick={() => {
+                  setShowRecipeModal(false);
+                  if (onLaunchOptimizedRun) {
+                    onLaunchOptimizedRun({
+                      isFromCampaign: true,
+                      temp: optRecipeData.optimal_temp,
+                      ph: optRecipeData.optimal_ph,
+                      time: optRecipeData.optimal_time,
+                      peakYieldTime: optRecipeData.optimal_time,
+                      estYield: optRecipeData.est_yield,
+                      estQuality: optRecipeData.est_quality,
+                      autoStop: true,
+                      explanation: optRecipeData.explanation
+                    });
+                  }
+                }}
+                className="flex-1 py-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-bold text-sm shadow-lg shadow-emerald-900/50 flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <span>Transfer & Launch Batch</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

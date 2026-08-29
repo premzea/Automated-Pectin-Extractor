@@ -1,26 +1,28 @@
 import React, { useState, useEffect } from 'react';
-import { AlertTriangle, Droplets, CheckCircle, Scale, Tag, Sliders, X } from 'lucide-react';
+import { AlertTriangle, Droplets, CheckCircle, Scale, Tag, Sliders, X, Sparkles } from 'lucide-react';
 import { getDSDOptimizedValues } from '../test/mockData';
 
-export default function RunConfigScreen({ mode, onStartRun }) {
+export default function RunConfigScreen({ mode, onStartRun, initialConfig }) {
   // Step 3A & 3B state
-  const [peelMass, setPeelMass] = useState(40);
+  const [peelMass, setPeelMass] = useState(initialConfig?.peelMass ?? 40);
   const [peelError, setPeelError] = useState('');
-  const [runName, setRunName] = useState(`Batch-${new Date().toISOString().slice(0, 10)}-${Math.floor(Math.random() * 90 + 10)}`);
-  const [isSimulated, setIsSimulated] = useState(true);
+  const [runName, setRunName] = useState(
+    initialConfig?.runName ?? `Batch-${new Date().toISOString().slice(0, 10)}-${Math.floor(Math.random() * 90 + 10)}`
+  );
+  const [isSimulated, setIsSimulated] = useState(initialConfig?.isSimulated ?? true);
 
   // Parameter State
   const [ripeness, setRipeness] = useState(3); // 1-5 scale (3 = Midpoint)
-  const [time, setTime] = useState(60);
-  const [peakYieldTime, setPeakYieldTime] = useState(52);
-  const [ph, setPh] = useState(2.2);
-  const [temp, setTemp] = useState(85);
-  const [lsr, setLsr] = useState(15);
-  const [cCitric, setCCitric] = useState(0.05);
-  const [d50Um, setD50Um] = useState(300);
-  const [estYield, setEstYield] = useState(11.5);
-  const [estQuality, setEstQuality] = useState('High Grade (DE 68%)');
-  const [autoStop, setAutoStop] = useState(true);
+  const [time, setTime] = useState(initialConfig?.time ?? 60);
+  const [peakYieldTime, setPeakYieldTime] = useState(initialConfig?.peakYieldTime ?? 52);
+  const [ph, setPh] = useState(initialConfig?.ph ?? 2.2);
+  const [temp, setTemp] = useState(initialConfig?.temp ?? 85);
+  const [lsr, setLsr] = useState(initialConfig?.lsr ?? 15);
+  const [cCitric, setCCitric] = useState(initialConfig?.C_citric ?? 0.05);
+  const [d50Um, setD50Um] = useState(initialConfig?.d50_um ?? 300);
+  const [estYield, setEstYield] = useState(initialConfig?.estYield ?? 11.5);
+  const [estQuality, setEstQuality] = useState(initialConfig?.estQuality ?? 'High Grade (DE 68%)');
+  const [autoStop, setAutoStop] = useState(initialConfig?.autoStop ?? true);
 
   // Modal State
   const [showModal, setShowModal] = useState(false);
@@ -104,14 +106,14 @@ export default function RunConfigScreen({ mode, onStartRun }) {
         <div className="border-b border-slate-800 pb-4 flex items-center justify-between">
           <div>
             <span className="text-xs font-semibold uppercase tracking-wider text-orange-400">
-              Manual Setup
+              {initialConfig?.isFromCampaign ? "Bayesian Optimized Run" : "Manual Setup"}
             </span>
             <h2 className="text-3xl font-bold text-white tracking-tight mt-1">Run Configuration</h2>
           </div>
 
           <div className="flex flex-col items-end gap-2">
             <div className="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-xs font-mono text-slate-300">
-              Mode: <span className="text-orange-400 font-bold capitalize">Bayesian Extraction</span>
+              Mode: <span className="text-orange-400 font-bold capitalize">{initialConfig?.isFromCampaign ? "Campaign Optimized" : "Bayesian Extraction"}</span>
             </div>
             
             {/* Simulation Toggle */}
@@ -131,6 +133,26 @@ export default function RunConfigScreen({ mode, onStartRun }) {
             </label>
           </div>
         </div>
+
+        {/* Campaign Optimization Notice Banner */}
+        {initialConfig?.isFromCampaign && (
+          <div className="bg-purple-950/40 border border-purple-800/60 p-4 rounded-2xl flex items-center justify-between flex-wrap gap-3 shadow-lg shadow-purple-950/30">
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-xl bg-purple-900/50 border border-purple-700/50 text-purple-400">
+                <Sparkles className="w-5 h-5" />
+              </div>
+              <div>
+                <h4 className="text-sm font-bold text-purple-200">Pre-loaded from Bayesian MCMC Campaign</h4>
+                <p className="text-xs text-slate-300 mt-0.5">{initialConfig.explanation || "Optimal peak-yield recipe loaded directly from parameter posterior distributions."}</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-mono bg-purple-900/60 border border-purple-700/60 px-3 py-1.5 rounded-lg text-purple-300 font-bold">
+                Est. Yield: {estYield}% ({estQuality})
+              </span>
+            </div>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           

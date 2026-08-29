@@ -703,6 +703,93 @@ async def analyze_campaign():
 
 
 # ---------------------------------------------------------------------
+# Recipe Optimization from Campaign Posteriors
+# ---------------------------------------------------------------------
+
+class RecipeOptimizationRequest(BaseModel):
+    model_id: str
+    posterior_means: dict[str, float]
+    target_de_min: float = 0.65
+    max_time_min: float = 90.0
+
+@app.post("/api/campaign/optimize-recipe")
+async def optimize_recipe(req: RecipeOptimizationRequest):
+    try:
+        from pectin.chemistry.kinetics import calculate_rate_constants
+        from pectin.inference.model_registry import MODELS
+
+        schema = MODELS.get(req.model_id)
+        if not schema:
+            schema = MODELS["v2.0-reduced"]
+            
+        active_vec = np.array([
+            float(req.posterior_means.get(p, schema.bounds.get(p, (0.05, 0.05))[0])) 
+            for p in schema.param_names
+        ], dtype=np.float64)
+        params = schema.unpack(active_vec)
+
+        best_score = -1e9
+        best_recipe = None
+        
+        T_grid = np.linspace(65.0, 95.0, 31)
+        pH_grid = np.linspace(1.8, 3.0, 25)
+        
+        for T in T_grid:
+            for pH in pH_grid:
+                rates = calculate_rate_constants(
+                    T_kelvin=float(T) + 273.15,
+                    pH=float(pH),
+                    C_citric=0.05,
+                    d50_um=300.0,
+                    params=params
+                )
+                k_ext = max(1e-6, rates.k_ext)
+                k_hyd = max(1e-6, rates.k_hyd)
+                k_de = getattr(rates, 'k_de', 0.02)
+
+                if k_ext > k_hyd:
+                    t_peak = np.log(k_ext / k_hyd) / (k_ext - k_hyd)
+                    p_sol_max = (k_hyd / k_ext) ** (k_hyd / (k_ext - k_hyd))
+                else:
+                    t_peak = 60.0
+                    p_sol_max = 0.35
+
+                t_peak = max(10.0, min(float(t_peak), float(req.max_time_min)))
+                est_yield_pct = float(p_sol_max * 100.0)
+                est_de = 0.745 * np.exp(-k_de * (t_peak / 60.0))
+
+                # Multi-objective score
+                score = est_yield_pct
+                if est_de < req.target_de_min:
+                    score -= (req.target_de_min - est_de) * 150.0
+                score -= 0.04 * (T - 65.0)  # Gentle energy penalty
+
+                if score > best_score:
+                    best_score = score
+                    best_recipe = {
+                        "optimal_temp": round(float(T), 1),
+                        "optimal_ph": round(float(pH), 2),
+                        "optimal_time": round(float(t_peak), 1),
+                        "est_yield": round(float(est_yield_pct), 1),
+                        "est_de": round(float(est_de * 100.0), 1),
+                        "est_quality": f"High Grade (DE {round(float(est_de * 100.0), 1)}%)",
+                        "explanation": f"Maximizes peak soluble yield ({round(float(est_yield_pct), 1)}%) at t={round(float(t_peak), 1)} min while preserving DE >= {round(float(req.target_de_min * 100.0), 1)}%."
+                    }
+
+        return best_recipe or {
+            "optimal_temp": 82.0,
+            "optimal_ph": 2.15,
+            "optimal_time": 36.0,
+            "est_yield": 50.4,
+            "est_de": 67.5,
+            "est_quality": "High Grade (DE 67.5%)",
+            "explanation": "Default optimized sweet spot for high-yield pectin."
+        }
+    except Exception as e:
+        raise HTTPException(500, f"Recipe optimization failed: {str(e)}")
+
+
+# ---------------------------------------------------------------------
 # Campaign persistence endpoints
 # ---------------------------------------------------------------------
 
