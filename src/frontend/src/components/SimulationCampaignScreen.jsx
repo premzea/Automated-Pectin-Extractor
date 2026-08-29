@@ -344,34 +344,52 @@ export default function SimulationCampaignScreen({ initialState }) {
               <p className="text-slate-500 text-sm">Remaining capacity: {status.runs_remaining}</p>
             </div>
             
-            <button
-              onClick={handleNextExperiment}
-              disabled={loading || campaignComplete}
-              className={`px-8 py-4 rounded-xl font-bold text-lg flex items-center gap-3 transition-all ${
-                campaignComplete 
-                  ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' 
-                  : loading
-                    ? 'bg-slate-800 text-slate-400 cursor-not-allowed border border-slate-700'
-                    : 'bg-purple-600 hover:bg-purple-500 text-white shadow-[0_0_20px_rgba(147,51,234,0.3)]'
-              }`}
-            >
-              {campaignComplete ? (
-                <>
-                  <CheckCircle2 className="w-5 h-5" />
-                  <span>Campaign Complete</span>
-                </>
-              ) : loading ? (
-                <>
-                  <Loader2 className="w-5 h-5 animate-spin" />
-                  <span>Sampling Posterior MCMC...</span>
-                </>
-              ) : (
-                <>
-                  <Play className="w-5 h-5 fill-current" />
-                  <span>Execute Optimal Experiment</span>
-                </>
+            <div className="flex gap-4 items-center">
+              {campaignComplete && !isReviewMode && (
+                <button
+                  onClick={() => {
+                    setStatus(null);
+                    setInitialStatus(null);
+                    setHistory([]);
+                    setCampaignComplete(false);
+                    setAnalysisStatus('idle');
+                    setAnalysisData(null);
+                    sessionStorage.removeItem('campaignState');
+                  }}
+                  className="px-6 py-4 rounded-xl font-bold text-sm bg-slate-800 hover:bg-slate-700 text-white transition-colors border border-slate-700 h-[60px]"
+                >
+                  Start New Campaign
+                </button>
               )}
-            </button>
+              <button
+                onClick={handleNextExperiment}
+                disabled={loading || campaignComplete}
+                className={`px-8 py-4 rounded-xl font-bold text-lg flex items-center gap-3 transition-all h-[60px] ${
+                  campaignComplete 
+                    ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' 
+                    : loading
+                      ? 'bg-slate-800 text-slate-400 cursor-not-allowed border border-slate-700'
+                      : 'bg-purple-600 hover:bg-purple-500 text-white shadow-[0_0_20px_rgba(147,51,234,0.3)]'
+                }`}
+              >
+                {campaignComplete ? (
+                  <>
+                    <CheckCircle2 className="w-5 h-5" />
+                    <span>Campaign Complete</span>
+                  </>
+                ) : loading ? (
+                  <>
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                    <span>Sampling Posterior MCMC...</span>
+                  </>
+                ) : (
+                  <>
+                    <Play className="w-5 h-5 fill-current" />
+                    <span>Execute Optimal Experiment</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
           
           {/* Active Learning Banner */}
