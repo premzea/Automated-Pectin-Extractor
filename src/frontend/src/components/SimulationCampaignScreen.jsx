@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area, ReferenceLine, ScatterChart, Scatter } from 'recharts';
-import { Play, Loader2, CheckCircle2, BrainCircuit, Target, BookOpen } from 'lucide-react';
+import { Play, Loader2, CheckCircle2, BrainCircuit, Target, BookOpen, FastForward, Pause } from 'lucide-react';
 
 export default function SimulationCampaignScreen({ initialState }) {
   // If initialState is provided, we are in review mode (read-only from DB). Otherwise, active mode.
@@ -17,6 +17,10 @@ export default function SimulationCampaignScreen({ initialState }) {
   const [selectedModel, setSelectedModel] = useState(initialState?.selectedModel || "v1.3-full");
   const [setupLoading, setSetupLoading] = useState(isReviewMode ? false : true);
   const [campaignDbId, setCampaignDbId] = useState(initialState?.campaignDbId || null);
+
+  // Auto-run full campaign state
+  const [isAutoRunning, setIsAutoRunning] = useState(false);
+  const stopAutoRunRef = useRef(false);
 
   useEffect(() => {
     if (models.length > 0) return;
@@ -42,6 +46,8 @@ export default function SimulationCampaignScreen({ initialState }) {
     setAnalysisStatus('idle');
     setAnalysisData(null);
     setCampaignDbId(null);
+    setIsAutoRunning(false);
+    stopAutoRunRef.current = false;
     try {
       const res = await fetch('http://127.0.0.1:5000/api/campaign/start', {
         method: 'POST',
@@ -58,83 +64,124 @@ export default function SimulationCampaignScreen({ initialState }) {
     }
   };
 
-  const handleNextExperiment = async () => {
-    if (loading || campaignComplete) return;
+  const executeExperimentStep = async (currHistory, currStatus, dbId) => {
+    const res = await fetch('http://127.0.0.1:5000/api/campaign/step', { method: 'POST' });
+    const data = await res.json();
     
+    let isFinished = data.error || data.status.runs_remaining === 0;
+    let newHistory = currHistory;
+
+    if (!data.error) {
+      setStatus(data.status);
+      newHistory = [...currHistory, {
+        run: currHistory.length + 1,
+        mape: data.status.mape,
+        temp: data.experiment.T,
+        ph: data.experiment.pH,
+        means: data.status.posterior_means,
+        stds: data.status.posterior_stds
+      }];
+      setHistory(newHistory);
+      
+      if (currHistory.length > 0) {
+        const lastMape = currHistory[currHistory.length - 1].mape;
+        if (lastMape - data.status.mape < 0.5 && data.status.mape < 15) {
+          isFinished = true;
+        }
+      }
+    }
+
+    if (isFinished) {
+      setCampaignComplete(true);
+      
+      // Auto-run identifiability analysis upon completion to store in DB
+      let autoAnalysisData = null;
+      try {
+        const analysisRes = await fetch('http://127.0.0.1:5000/api/campaign/analyze', { method: 'POST' });
+        if (analysisRes.ok) {
+          autoAnalysisData = await analysisRes.json();
+          setAnalysisData(autoAnalysisData);
+          setAnalysisStatus('complete');
+        }
+      } catch (err) {
+        console.warn("Auto-analysis failed", err);
+      }
+
+      const finalState = {
+        status: data.status,
+        initialStatus,
+        history: newHistory,
+        campaignComplete: true,
+        analysisStatus: autoAnalysisData ? 'complete' : 'idle',
+        analysisData: autoAnalysisData,
+        models,
+        selectedModel,
+        setupLoading: false
+      };
+
+      const saveRes = await fetch('http://127.0.0.1:5000/api/campaign/save', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          campaign_id: dbId,
+          model_id: selectedModel,
+          final_mape: data.status?.mape || 0,
+          state_json: JSON.stringify(finalState)
+        })
+      });
+      if (saveRes.ok) {
+        const saveJson = await saveRes.json();
+        if (saveJson.campaign_id) setCampaignDbId(saveJson.campaign_id);
+      }
+    }
+
+    return { isFinished, newHistory, newStatus: data.status };
+  };
+
+  const handleNextExperiment = async () => {
+    if (loading || campaignComplete || isAutoRunning) return;
     setLoading(true);
     try {
-      const res = await fetch('http://127.0.0.1:5000/api/campaign/step', { method: 'POST' });
-      const data = await res.json();
-      
-      let isFinished = data.error || data.status.runs_remaining === 0;
-      let newHistory = history;
-
-      if (!data.error) {
-        setStatus(data.status);
-        newHistory = [...history, {
-          run: history.length + 1,
-          mape: data.status.mape,
-          temp: data.experiment.T,
-          ph: data.experiment.pH,
-          means: data.status.posterior_means,
-          stds: data.status.posterior_stds
-        }];
-        setHistory(newHistory);
-        
-        if (history.length > 0) {
-            const lastMape = history[history.length - 1].mape;
-            if (lastMape - data.status.mape < 0.5 && data.status.mape < 15) {
-                isFinished = true;
-            }
-        }
-      }
-
-      if (isFinished) {
-        setCampaignComplete(true);
-        
-        // Auto-run identifiability analysis upon completion to store in DB
-        let autoAnalysisData = null;
-        try {
-          const analysisRes = await fetch('http://127.0.0.1:5000/api/campaign/analyze', { method: 'POST' });
-          if (analysisRes.ok) {
-            autoAnalysisData = await analysisRes.json();
-            setAnalysisData(autoAnalysisData);
-            setAnalysisStatus('complete');
-          }
-        } catch (err) {
-          console.warn("Auto-analysis failed", err);
-        }
-
-        const finalState = {
-            status: data.status,
-            initialStatus,
-            history: newHistory,
-            campaignComplete: true,
-            analysisStatus: autoAnalysisData ? 'complete' : 'idle',
-            analysisData: autoAnalysisData,
-            models,
-            selectedModel,
-            setupLoading: false
-        };
-
-        const saveRes = await fetch('http://127.0.0.1:5000/api/campaign/save', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({
-                campaign_id: campaignDbId,
-                model_id: selectedModel,
-                final_mape: data.status?.mape || 0,
-                state_json: JSON.stringify(finalState)
-            })
-        });
-        if (saveRes.ok) {
-          const saveJson = await saveRes.json();
-          if (saveJson.campaign_id) setCampaignDbId(saveJson.campaign_id);
-        }
-      }
+      await executeExperimentStep(history, status, campaignDbId);
     } catch (e) {
       console.error(e);
     } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleRunFullCampaign = async () => {
+    if (isAutoRunning) {
+      stopAutoRunRef.current = true;
+      setIsAutoRunning(false);
+      return;
+    }
+
+    if (campaignComplete || loading) return;
+
+    stopAutoRunRef.current = false;
+    setIsAutoRunning(true);
+    setLoading(true);
+
+    let currHistory = history;
+    let currStatus = status;
+    let currDbId = campaignDbId;
+
+    try {
+      while (!stopAutoRunRef.current) {
+        const result = await executeExperimentStep(currHistory, currStatus, currDbId);
+        currHistory = result.newHistory;
+        currStatus = result.newStatus;
+        if (result.isFinished) {
+          break;
+        }
+        // Small delay between experiments to show animated convergence
+        await new Promise((resolve) => setTimeout(resolve, 600));
+      }
+    } catch (e) {
+      console.error("Auto-run campaign failed", e);
+    } finally {
+      setIsAutoRunning(false);
       setLoading(false);
     }
   };
@@ -345,7 +392,7 @@ export default function SimulationCampaignScreen({ initialState }) {
               <p className="text-slate-500 text-sm">Remaining capacity: {status.runs_remaining}</p>
             </div>
             
-            <div className="flex gap-4 items-center">
+            <div className="flex gap-3 items-center">
               {campaignComplete && !isReviewMode && (
                 <button
                   onClick={() => {
@@ -355,41 +402,67 @@ export default function SimulationCampaignScreen({ initialState }) {
                     setCampaignComplete(false);
                     setAnalysisStatus('idle');
                     setAnalysisData(null);
-                    sessionStorage.removeItem('campaignState');
+                    setCampaignDbId(null);
                   }}
                   className="px-6 py-4 rounded-xl font-bold text-sm bg-slate-800 hover:bg-slate-700 text-white transition-colors border border-slate-700 h-[60px]"
                 >
                   Start New Campaign
                 </button>
               )}
-              <button
-                onClick={handleNextExperiment}
-                disabled={loading || campaignComplete}
-                className={`px-8 py-4 rounded-xl font-bold text-lg flex items-center gap-3 transition-all h-[60px] ${
-                  campaignComplete 
-                    ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' 
-                    : loading
-                      ? 'bg-slate-800 text-slate-400 cursor-not-allowed border border-slate-700'
-                      : 'bg-purple-600 hover:bg-purple-500 text-white shadow-[0_0_20px_rgba(147,51,234,0.3)]'
-                }`}
-              >
-                {campaignComplete ? (
-                  <>
-                    <CheckCircle2 className="w-5 h-5" />
-                    <span>Campaign Complete</span>
-                  </>
-                ) : loading ? (
-                  <>
-                    <Loader2 className="w-5 h-5 animate-spin" />
-                    <span>Sampling Posterior MCMC...</span>
-                  </>
-                ) : (
-                  <>
-                    <Play className="w-5 h-5 fill-current" />
-                    <span>Execute Optimal Experiment</span>
-                  </>
-                )}
-              </button>
+
+              {!isReviewMode && !campaignComplete && (
+                <>
+                  {/* Run Full Campaign Button */}
+                  <button
+                    onClick={handleRunFullCampaign}
+                    className={`px-6 py-4 rounded-xl font-bold text-base flex items-center gap-2.5 transition-all h-[60px] cursor-pointer ${
+                      isAutoRunning
+                        ? 'bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 shadow-[0_0_20px_rgba(245,158,11,0.2)]'
+                        : 'bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white shadow-[0_0_20px_rgba(147,51,234,0.3)]'
+                    }`}
+                    title={isAutoRunning ? "Click to pause auto-running campaign" : "Automatically run remaining experiments until convergence"}
+                  >
+                    {isAutoRunning ? (
+                      <>
+                        <Pause className="w-5 h-5 fill-current animate-pulse" />
+                        <span>Pause Auto-Run</span>
+                      </>
+                    ) : (
+                      <>
+                        <FastForward className="w-5 h-5 fill-current" />
+                        <span>Run Full Campaign</span>
+                      </>
+                    )}
+                  </button>
+
+                  {/* Step 1 Experiment Button */}
+                  <button
+                    onClick={handleNextExperiment}
+                    disabled={loading || isAutoRunning}
+                    className="px-5 py-4 rounded-xl font-bold text-sm flex items-center gap-2 transition-all h-[60px] bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                    title="Execute next single optimal experiment"
+                  >
+                    {loading && !isAutoRunning ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin text-purple-400" />
+                        <span>Sampling MCMC...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Play className="w-4 h-4 fill-current text-purple-400" />
+                        <span>Step 1 Exp</span>
+                      </>
+                    )}
+                  </button>
+                </>
+              )}
+
+              {campaignComplete && (
+                <div className="px-6 py-4 rounded-xl font-bold text-base flex items-center gap-2.5 h-[60px] bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                  <CheckCircle2 className="w-5 h-5" />
+                  <span>Campaign Complete</span>
+                </div>
+              )}
             </div>
           </div>
           
