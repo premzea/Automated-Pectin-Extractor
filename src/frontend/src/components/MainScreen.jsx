@@ -45,6 +45,16 @@ export default function MainScreen({ onNavigate, recentRuns = [], onResumeRun, o
             </div>
             <span>Simulate Campaign</span>
           </button>
+          
+          <button
+            onClick={() => onNavigate('past_campaigns')}
+            className="group relative px-10 py-4 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-lg border border-slate-700 hover:scale-105 active:scale-95 transition-all duration-300 flex items-center gap-4 cursor-pointer"
+          >
+            <div className="w-10 h-10 rounded-xl bg-slate-800 flex items-center justify-center group-hover:scale-110 transition-transform">
+              <Database className="w-6 h-6 text-slate-400" />
+            </div>
+            <span>Past Campaigns</span>
+          </button>
         </div>
 
         {/* Recent Runs List */}
