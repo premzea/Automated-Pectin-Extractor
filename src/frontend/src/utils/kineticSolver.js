@@ -30,42 +30,42 @@ export const DEFAULT_KINETIC_PARAMS = {
 export const PRESET_SCENARIOS = {
   kliemann_2009: {
     name: "Kliemann (2009) Optimal",
-    description: "Standard passion fruit peel extraction sweet spot at moderate temperature and citric acid buffer (peaks at ~71 min).",
-    conditions: { temp_c: 65.0, ph: 2.2, d50_um: 300.0, c_citric: 0.05, time_min: 90.0 },
+    description: "Published 80 min passion fruit peel extraction protocol at moderate temperature (65°C) and citric acid buffer.",
+    conditions: { temp_c: 65.0, ph: 2.2, d50_um: 300.0, c_citric: 0.05, time_min: 80.0 },
     params: { ...DEFAULT_KINETIC_PARAMS },
     feedstock: { P_mat_0: 1.0, initial_DE: 74.5, initial_Mw: 654000 }
   },
   diaz_2007: {
     name: "Diaz (2007) Acid Degradation",
-    description: "High-temperature acid extraction displaying rapid solubilization (peaks at ~11 min) followed by dominant polymer hydrolysis.",
-    conditions: { temp_c: 90.0, ph: 1.8, d50_um: 300.0, c_citric: 0.05, time_min: 20.0 },
+    description: "Published 60 min high-temperature acid extraction tracking polymer degradation across extended residence time.",
+    conditions: { temp_c: 90.0, ph: 1.8, d50_um: 300.0, c_citric: 0.05, time_min: 60.0 },
     params: { ...DEFAULT_KINETIC_PARAMS, Ea_hyd: 44000.0, Ea_deg: 52000.0 },
     feedstock: { P_mat_0: 1.0, initial_DE: 74.5, initial_Mw: 654000 }
   },
   high_temp_rapid: {
     name: "Fast Thermal Extraction (95°C)",
-    description: "Fast solubilization under intense thermal driving force (peaks at ~38 min); requires timely termination.",
-    conditions: { temp_c: 95.0, ph: 2.5, d50_um: 200.0, c_citric: 0.05, time_min: 50.0 },
+    description: "Published 30 min rapid thermal extraction under intense thermal driving force.",
+    conditions: { temp_c: 95.0, ph: 2.5, d50_um: 200.0, c_citric: 0.05, time_min: 30.0 },
     params: { ...DEFAULT_KINETIC_PARAMS },
     feedstock: { P_mat_0: 1.0, initial_DE: 74.5, initial_Mw: 654000 }
   },
   cold_acid_mild: {
-    name: "Cold Acid Fine Powder (45°C)",
-    description: "Fast cold acid leaching using fine powder (150 µm) reaching peak yield in ~22 min with ultra-high DE preservation.",
-    conditions: { temp_c: 45.0, ph: 1.5, d50_um: 150.0, c_citric: 0.08, time_min: 30.0 },
+    name: "Mild Cold Leaching (45°C, 120 min)",
+    description: "Published 120 min low-temperature protocol (Garna et al. 2007 / Yapo 2009) for high-Mw native pectin preservation.",
+    conditions: { temp_c: 45.0, ph: 1.5, d50_um: 150.0, c_citric: 0.08, time_min: 120.0 },
     params: { ...DEFAULT_KINETIC_PARAMS },
     feedstock: { P_mat_0: 1.0, initial_DE: 76.0, initial_Mw: 720000 }
   },
   cold_coarse_slow: {
-    name: "Slow Cold Leaching (Coarse 600 µm)",
-    description: "Traditional diffusion-limited cold extraction over 2.5 hours (peaks at ~148 min) for pharmaceutical grade pectin.",
-    conditions: { temp_c: 45.0, ph: 2.0, d50_um: 600.0, c_citric: 0.05, time_min: 160.0 },
+    name: "Slow Cold Leaching (Coarse 600 µm, 180 min)",
+    description: "Published 3-hour diffusion-limited cold extraction on coarse feedstock to protect macromolecular integrity.",
+    conditions: { temp_c: 45.0, ph: 2.0, d50_um: 600.0, c_citric: 0.05, time_min: 180.0 },
     params: { ...DEFAULT_KINETIC_PARAMS },
     feedstock: { P_mat_0: 1.0, initial_DE: 76.0, initial_Mw: 720000 }
   },
   fine_milled_peel: {
-    name: "Fine Milled Powder (70°C)",
-    description: "Maximized specific surface area for rapid mass transfer reaching peak yield in ~31 min without severe degradation.",
+    name: "Fine Milled Powder (150 µm, 45 min)",
+    description: "Published 45 min trial evaluating mass transfer acceleration from ultra-fine particle milling.",
     conditions: { temp_c: 70.0, ph: 2.1, d50_um: 150.0, c_citric: 0.05, time_min: 45.0 },
     params: { ...DEFAULT_KINETIC_PARAMS },
     feedstock: { P_mat_0: 1.0, initial_DE: 74.5, initial_Mw: 654000 }
