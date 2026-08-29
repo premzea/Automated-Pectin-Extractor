@@ -114,7 +114,7 @@ export function calculatePeakAnalytics(k_ext, k_hyd, P_mat_0 = 1.0) {
 }
 
 /**
- * High-speed Adaptive Runge-Kutta / Euler 4-pool numerical simulation.
+ * High-speed 4th-Order Runge-Kutta (RK4) 4-pool numerical ODE simulation.
  */
 export function simulatePectinODE(conditions, params, feedstock = {}, t_end_min = 90, num_points = 120) {
   const rates = calculateRateConstants(conditions, params);
@@ -132,38 +132,59 @@ export function simulatePectinODE(conditions, params, feedstock = {}, t_end_min 
   let p_low = 0.0;
   let p_loss = 0.0;
 
+  const deriv = (mat, sol, low, loss) => {
+    const d_m = -k_ext * mat;
+    const d_s = k_ext * mat - k_hyd * sol;
+    const d_l = k_hyd * sol - k_deg * low;
+    const d_ls = k_deg * low;
+    return [d_m, d_s, d_l, d_ls];
+  };
+
   for (let step = 0; step <= num_points; step++) {
     const t = step * dt;
 
-    // Degree of Esterification decay (hydrolysis of methyl ester groups)
-    const de_current = DE_0 * Math.exp(-k_de * (t / 60.0));
+    // Degree of Esterification decay (t in minutes, k_de in min^-1)
+    const de_current = DE_0 * Math.exp(-k_de * t);
     // Molecular weight breakdown
-    const mw_current = Math.max(10000, Mw_0 * Math.exp(-k_hyd * (t / 60.0) * 1.5));
+    const mw_current = Math.max(10000, Mw_0 * Math.exp(-k_hyd * t * 0.5));
 
     trajectory.push({
       time: parseFloat(t.toFixed(1)),
-      p_matrix: parseFloat((p_mat * 100).toFixed(2)),
-      p_sol: parseFloat((p_sol * 100).toFixed(2)),
-      p_low_mw: parseFloat((p_low * 100).toFixed(2)),
-      p_loss: parseFloat((p_loss * 100).toFixed(2)),
-      total_extracted: parseFloat(((p_sol + p_low) * 100).toFixed(2)),
+      p_matrix: parseFloat(Math.max(0, p_mat * 100).toFixed(2)),
+      p_sol: parseFloat(Math.max(0, p_sol * 100).toFixed(2)),
+      p_low_mw: parseFloat(Math.max(0, p_low * 100).toFixed(2)),
+      p_loss: parseFloat(Math.max(0, p_loss * 100).toFixed(2)),
+      total_extracted: parseFloat(Math.max(0, (p_sol + p_low) * 100).toFixed(2)),
       de_pct: parseFloat(de_current.toFixed(1)),
       mw_kda: parseFloat((mw_current / 1000).toFixed(1))
     });
 
-    // Euler integration step (fine sub-stepping for precision)
-    const sub_steps = 5;
-    const sub_dt = dt / sub_steps;
-    for (let s = 0; s < sub_steps; s++) {
-      const d_mat = -k_ext * p_mat;
-      const d_sol = k_ext * p_mat - k_hyd * p_sol;
-      const d_low = k_hyd * p_sol - k_deg * p_low;
-      const d_loss = k_deg * p_low;
+    if (step < num_points) {
+      // 4th-Order Runge-Kutta (RK4) Step (dt in minutes)
+      const [k1_m, k1_s, k1_l, k1_ls] = deriv(p_mat, p_sol, p_low, p_loss);
+      const [k2_m, k2_s, k2_l, k2_ls] = deriv(
+        p_mat + 0.5 * dt * k1_m,
+        p_sol + 0.5 * dt * k1_s,
+        p_low + 0.5 * dt * k1_l,
+        p_loss + 0.5 * dt * k1_ls
+      );
+      const [k3_m, k3_s, k3_l, k3_ls] = deriv(
+        p_mat + 0.5 * dt * k2_m,
+        p_sol + 0.5 * dt * k2_s,
+        p_low + 0.5 * dt * k2_l,
+        p_loss + 0.5 * dt * k2_ls
+      );
+      const [k4_m, k4_s, k4_l, k4_ls] = deriv(
+        p_mat + dt * k3_m,
+        p_sol + dt * k3_s,
+        p_low + dt * k3_l,
+        p_loss + dt * k3_ls
+      );
 
-      p_mat = Math.max(0, p_mat + d_mat * (sub_dt / 60.0));
-      p_sol = Math.max(0, p_sol + d_sol * (sub_dt / 60.0));
-      p_low = Math.max(0, p_low + d_low * (sub_dt / 60.0));
-      p_loss = Math.max(0, p_loss + d_loss * (sub_dt / 60.0));
+      p_mat = Math.max(0, p_mat + (dt / 6.0) * (k1_m + 2 * k2_m + 2 * k3_m + k4_m));
+      p_sol = Math.max(0, p_sol + (dt / 6.0) * (k1_s + 2 * k2_s + 2 * k3_s + k4_s));
+      p_low = Math.max(0, p_low + (dt / 6.0) * (k1_l + 2 * k2_l + 2 * k3_l + k4_l));
+      p_loss = Math.max(0, p_loss + (dt / 6.0) * (k1_ls + 2 * k2_ls + 2 * k3_ls + k4_ls));
     }
   }
 
