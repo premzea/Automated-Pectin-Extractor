@@ -275,6 +275,24 @@ export default function ActiveRunScreen({ runConfig, onFinishRun, onCancelRun })
             style={{ width: `${progressPercent}%` }}
           />
         </div>
+
+        {/* Setpoints Header Pills */}
+        <div className="flex items-center gap-2 flex-wrap pt-1 text-xs font-mono">
+          <span className="bg-slate-900/80 px-2.5 py-1 rounded-lg border border-slate-800 text-slate-300">
+            Target T: <strong className="text-orange-400">{runConfig.temp || 80}°C</strong>
+          </span>
+          <span className="bg-slate-900/80 px-2.5 py-1 rounded-lg border border-slate-800 text-slate-300">
+            Target pH: <strong className="text-purple-400">{runConfig.ph || 2.0}</strong>
+          </span>
+          <span className="bg-slate-900/80 px-2.5 py-1 rounded-lg border border-slate-800 text-slate-300">
+            Particle Size (d50): <strong className="text-blue-400">{runConfig.d50_um || 300} µm</strong>
+          </span>
+          {runConfig.peakYieldTime && (
+            <span className="bg-slate-900/80 px-2.5 py-1 rounded-lg border border-slate-800 text-slate-300">
+              Optimal Yield Time: <strong className="text-emerald-400">{runConfig.peakYieldTime} min</strong>
+            </span>
+          )}
+        </div>
       </div>
 
       <div className="grid grid-cols-12 gap-6">
