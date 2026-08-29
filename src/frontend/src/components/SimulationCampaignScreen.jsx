@@ -733,18 +733,22 @@ export default function SimulationCampaignScreen({ initialState, onLaunchOptimiz
               {optRecipeData.explanation}
             </p>
 
-            <div className="grid grid-cols-3 gap-4">
-              <div className="bg-slate-900/80 p-4 rounded-xl border border-slate-800 text-center">
-                <span className="text-[11px] font-mono text-slate-400 uppercase">Target Temp</span>
-                <div className="text-2xl font-bold font-mono text-orange-400 mt-1">{optRecipeData.optimal_temp}°C</div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="bg-slate-900/80 p-3.5 rounded-xl border border-slate-800 text-center">
+                <span className="text-[10px] font-mono text-slate-400 uppercase">Target Temp</span>
+                <div className="text-xl font-bold font-mono text-orange-400 mt-0.5">{optRecipeData.optimal_temp}°C</div>
               </div>
-              <div className="bg-slate-900/80 p-4 rounded-xl border border-slate-800 text-center">
-                <span className="text-[11px] font-mono text-slate-400 uppercase">Target pH</span>
-                <div className="text-2xl font-bold font-mono text-purple-400 mt-1">{optRecipeData.optimal_ph}</div>
+              <div className="bg-slate-900/80 p-3.5 rounded-xl border border-slate-800 text-center">
+                <span className="text-[10px] font-mono text-slate-400 uppercase">Target pH</span>
+                <div className="text-xl font-bold font-mono text-purple-400 mt-0.5">{optRecipeData.optimal_ph}</div>
               </div>
-              <div className="bg-slate-900/80 p-4 rounded-xl border border-slate-800 text-center">
-                <span className="text-[11px] font-mono text-slate-400 uppercase">Auto-Stop Time</span>
-                <div className="text-2xl font-bold font-mono text-emerald-400 mt-1">{optRecipeData.optimal_time} min</div>
+              <div className="bg-slate-900/80 p-3.5 rounded-xl border border-slate-800 text-center">
+                <span className="text-[10px] font-mono text-slate-400 uppercase">Particle Size</span>
+                <div className="text-xl font-bold font-mono text-blue-400 mt-0.5">{optRecipeData.optimal_d50_um || 300} µm</div>
+              </div>
+              <div className="bg-slate-900/80 p-3.5 rounded-xl border border-slate-800 text-center">
+                <span className="text-[10px] font-mono text-slate-400 uppercase">Auto-Stop</span>
+                <div className="text-xl font-bold font-mono text-emerald-400 mt-0.5">{optRecipeData.optimal_time} min</div>
               </div>
             </div>
 
@@ -774,6 +778,7 @@ export default function SimulationCampaignScreen({ initialState, onLaunchOptimiz
                       isFromCampaign: true,
                       temp: optRecipeData.optimal_temp,
                       ph: optRecipeData.optimal_ph,
+                      d50_um: optRecipeData.optimal_d50_um || 300,
                       time: optRecipeData.optimal_time,
                       peakYieldTime: optRecipeData.optimal_time,
                       estYield: optRecipeData.est_yield,
