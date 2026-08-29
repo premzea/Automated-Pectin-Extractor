@@ -2,44 +2,24 @@ import React, { useState, useEffect } from 'react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area, ReferenceLine, ScatterChart, Scatter } from 'recharts';
 import { Play, Loader2, CheckCircle2, BrainCircuit, Target, BookOpen } from 'lucide-react';
 
-const getCachedState = () => {
-  try {
-    const s = sessionStorage.getItem('campaignState');
-    return s ? JSON.parse(s) : null;
-  } catch (e) {
-    return null;
-  }
-};
-
-let _cachedState = getCachedState();
-
 export default function SimulationCampaignScreen({ initialState }) {
-  // If initialState is provided, we are in review mode (read-only). Otherwise, active mode.
+  // If initialState is provided, we are in review mode (read-only from DB). Otherwise, active mode.
   const isReviewMode = !!initialState;
   
-  const [status, setStatus] = useState(initialState?.status || _cachedState?.status || null);
-  const [initialStatus, setInitialStatus] = useState(initialState?.initialStatus || _cachedState?.initialStatus || null);
+  const [status, setStatus] = useState(initialState?.status || null);
+  const [initialStatus, setInitialStatus] = useState(initialState?.initialStatus || null);
   const [loading, setLoading] = useState(false);
-  const [history, setHistory] = useState(initialState?.history || _cachedState?.history || []);
-  const [campaignComplete, setCampaignComplete] = useState(isReviewMode ? true : (_cachedState?.campaignComplete || false));
-  const [analysisStatus, setAnalysisStatus] = useState(initialState?.analysisStatus || _cachedState?.analysisStatus || 'idle');
-  const [analysisData, setAnalysisData] = useState(initialState?.analysisData || _cachedState?.analysisData || null);
-  const [models, setModels] = useState(initialState?.models || _cachedState?.models || []);
-  const [selectedModel, setSelectedModel] = useState(initialState?.selectedModel || _cachedState?.selectedModel || "v1.3-full");
-  const [setupLoading, setSetupLoading] = useState(isReviewMode ? false : (_cachedState?.setupLoading === undefined ? true : _cachedState.setupLoading));
-
-  // Sync state to cache ONLY if not in review mode
-  useEffect(() => {
-    if (isReviewMode) return;
-    _cachedState = {
-      status, initialStatus, history, campaignComplete, 
-      analysisStatus, analysisData, models, selectedModel, setupLoading
-    };
-    sessionStorage.setItem('campaignState', JSON.stringify(_cachedState));
-  }, [status, initialStatus, history, campaignComplete, analysisStatus, analysisData, models, selectedModel, setupLoading, isReviewMode]);
+  const [history, setHistory] = useState(initialState?.history || []);
+  const [campaignComplete, setCampaignComplete] = useState(isReviewMode ? true : false);
+  const [analysisStatus, setAnalysisStatus] = useState(initialState?.analysisStatus || 'idle');
+  const [analysisData, setAnalysisData] = useState(initialState?.analysisData || null);
+  const [models, setModels] = useState(initialState?.models || []);
+  const [selectedModel, setSelectedModel] = useState(initialState?.selectedModel || "v1.3-full");
+  const [setupLoading, setSetupLoading] = useState(isReviewMode ? false : true);
+  const [campaignDbId, setCampaignDbId] = useState(initialState?.campaignDbId || null);
 
   useEffect(() => {
-    if (models.length > 0) return; // already loaded from cache
+    if (models.length > 0) return;
     const fetchModels = async () => {
       try {
         const res = await fetch('http://127.0.0.1:5000/api/campaign/models');
@@ -61,6 +41,7 @@ export default function SimulationCampaignScreen({ initialState }) {
     setCampaignComplete(false);
     setAnalysisStatus('idle');
     setAnalysisData(null);
+    setCampaignDbId(null);
     try {
       const res = await fetch('http://127.0.0.1:5000/api/campaign/start', {
         method: 'POST',
@@ -76,7 +57,6 @@ export default function SimulationCampaignScreen({ initialState }) {
       setSetupLoading(false);
     }
   };
-
 
   const handleNextExperiment = async () => {
     if (loading || campaignComplete) return;
@@ -111,30 +91,47 @@ export default function SimulationCampaignScreen({ initialState }) {
 
       if (isFinished) {
         setCampaignComplete(true);
-        // Auto-save to DB!
+        
+        // Auto-run identifiability analysis upon completion to store in DB
+        let autoAnalysisData = null;
+        try {
+          const analysisRes = await fetch('http://127.0.0.1:5000/api/campaign/analyze', { method: 'POST' });
+          if (analysisRes.ok) {
+            autoAnalysisData = await analysisRes.json();
+            setAnalysisData(autoAnalysisData);
+            setAnalysisStatus('complete');
+          }
+        } catch (err) {
+          console.warn("Auto-analysis failed", err);
+        }
+
         const finalState = {
             status: data.status,
             initialStatus,
             history: newHistory,
             campaignComplete: true,
-            analysisStatus,
-            analysisData,
+            analysisStatus: autoAnalysisData ? 'complete' : 'idle',
+            analysisData: autoAnalysisData,
             models,
             selectedModel,
             setupLoading: false
         };
-        fetch('http://127.0.0.1:5000/api/campaign/save', {
+
+        const saveRes = await fetch('http://127.0.0.1:5000/api/campaign/save', {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({
+                campaign_id: campaignDbId,
                 model_id: selectedModel,
                 final_mape: data.status?.mape || 0,
                 state_json: JSON.stringify(finalState)
             })
-        }).catch(e => console.error("Auto-save failed", e));
+        });
+        if (saveRes.ok) {
+          const saveJson = await saveRes.json();
+          if (saveJson.campaign_id) setCampaignDbId(saveJson.campaign_id);
+        }
       }
-      
-      // Stop the rest of the old block from executing
     } catch (e) {
       console.error(e);
     } finally {
@@ -151,23 +148,27 @@ export default function SimulationCampaignScreen({ initialState }) {
       setAnalysisData(data);
       setAnalysisStatus('complete');
       
-      // Update DB with the analysis plots!
+      // Update DB record with the new analysis plot
       const finalState = {
             status, initialStatus, history, campaignComplete,
             analysisStatus: 'complete',
             analysisData: data,
             models, selectedModel, setupLoading: false
       };
-      fetch('http://127.0.0.1:5000/api/campaign/save', {
+      const saveRes = await fetch('http://127.0.0.1:5000/api/campaign/save', {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({
+                campaign_id: campaignDbId,
                 model_id: selectedModel,
                 final_mape: status?.mape || 0,
                 state_json: JSON.stringify(finalState)
             })
-      }).catch(e => console.error("Auto-save failed", e));
-
+      });
+      if (saveRes.ok) {
+        const saveJson = await saveRes.json();
+        if (saveJson.campaign_id) setCampaignDbId(saveJson.campaign_id);
+      }
     } catch (e) {
       console.error(e);
       setAnalysisStatus('error');

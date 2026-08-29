@@ -56,8 +56,8 @@ export default function MainScreen({ onNavigate }) {
               <Cpu className="w-6 h-6" />
             </div>
             <div>
-              <span className="block text-lg">AI Campaign</span>
-              <span className="text-xs text-slate-400 font-normal">Bayesian active learning inference</span>
+              <span className="block text-lg">Start New Campaign</span>
+              <span className="text-xs text-slate-400 font-normal">Configure & run Bayesian active learning</span>
             </div>
           </button>
           

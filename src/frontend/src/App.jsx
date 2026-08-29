@@ -60,9 +60,13 @@ export default function App() {
       const newHistory = [...screenHistory];
       newHistory.pop(); // Remove current screen
       const previousScreen = newHistory[newHistory.length - 1];
+      if (previousScreen === 'main' || previousScreen === 'past_campaigns') {
+        setReviewCampaignState(null);
+      }
       setScreenHistory(newHistory);
       setCurrentScreen(previousScreen);
     } else {
+      setReviewCampaignState(null);
       setCurrentScreen('main');
     }
   };

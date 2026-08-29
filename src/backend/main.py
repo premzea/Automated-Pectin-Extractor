@@ -707,17 +707,20 @@ async def analyze_campaign():
 # ---------------------------------------------------------------------
 
 class CampaignSaveRequest(BaseModel):
+    campaign_id: Optional[str] = None
     model_id: str
     final_mape: float
     state_json: str
 
 @app.post("/api/campaign/save")
 async def save_campaign(req: CampaignSaveRequest):
-    campaign_id = f"CAMP-{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}"
+    campaign_id = req.campaign_id or f"CAMP-{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}"
     conn = get_db()
+    existing = conn.execute("SELECT timestamp_utc FROM campaigns WHERE campaign_id = ?", (campaign_id,)).fetchone()
+    ts = existing[0] if existing else datetime.now(timezone.utc).isoformat()
     conn.execute(
         "INSERT OR REPLACE INTO campaigns (campaign_id, timestamp_utc, model_id, final_mape, state_json) VALUES (?, ?, ?, ?, ?)",
-        (campaign_id, datetime.now(timezone.utc).isoformat(), req.model_id, req.final_mape, req.state_json)
+        (campaign_id, ts, req.model_id, req.final_mape, req.state_json)
     )
     conn.commit()
     conn.close()
