@@ -2,7 +2,16 @@ import React, { useState, useEffect } from 'react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area, ReferenceLine, ScatterChart, Scatter } from 'recharts';
 import { Play, Loader2, CheckCircle2, BrainCircuit, Target, BookOpen } from 'lucide-react';
 
-let _cachedState = null;
+const getCachedState = () => {
+  try {
+    const s = sessionStorage.getItem('campaignState');
+    return s ? JSON.parse(s) : null;
+  } catch (e) {
+    return null;
+  }
+};
+
+let _cachedState = getCachedState();
 
 export default function SimulationCampaignScreen() {
   const [status, setStatus] = useState(_cachedState?.status || null);
@@ -22,6 +31,7 @@ export default function SimulationCampaignScreen() {
       status, initialStatus, history, campaignComplete, 
       analysisStatus, analysisData, models, selectedModel, setupLoading
     };
+    sessionStorage.setItem('campaignState', JSON.stringify(_cachedState));
   }, [status, initialStatus, history, campaignComplete, analysisStatus, analysisData, models, selectedModel, setupLoading]);
 
   useEffect(() => {
@@ -43,6 +53,10 @@ export default function SimulationCampaignScreen() {
 
   const handleStartCampaign = async () => {
     setSetupLoading(true);
+    setHistory([]);
+    setCampaignComplete(false);
+    setAnalysisStatus('idle');
+    setAnalysisData(null);
     try {
       const res = await fetch('http://127.0.0.1:5000/api/campaign/start', {
         method: 'POST',
