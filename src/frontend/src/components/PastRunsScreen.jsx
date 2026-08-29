@@ -27,11 +27,54 @@ export default function PastRunsScreen({
   const [selectedRun, setSelectedRun] = useState(null);
   const [runToDelete, setRunToDelete] = useState(null);
   const [showSensorLogModal, setShowSensorLogModal] = useState(false);
+  const [sensorLogsData, setSensorLogsData] = useState([]);
+  const [isLoadingLogs, setIsLoadingLogs] = useState(false);
   
   // Editing state inside Run Details modal
   const [isEditing, setIsEditing] = useState(false);
   const [editPectinMass, setEditPectinMass] = useState(0);
   const [editQuality, setEditQuality] = useState('');
+
+  // Fetch sensor readings for the selected run from backend database
+  const handleOpenSensorLogs = async (run = selectedRun) => {
+    if (!run) return;
+    setShowSensorLogModal(true);
+    setIsLoadingLogs(true);
+    try {
+      const res = await fetch(`http://127.0.0.1:5000/api/runs/${run.id}/readings?is_simulated=${run.is_simulated}`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data.length > 0) {
+          const startTs = new Date(data[0].timestamp_utc).getTime();
+          const mapped = data.map((d) => {
+            let t_min = (new Date(d.timestamp_utc).getTime() - startTs) / 60000;
+            if (run.is_simulated && d.timestamp_arduino !== undefined && d.timestamp_arduino !== null) {
+              t_min = d.timestamp_arduino / 60000;
+            }
+            return {
+              time: `${t_min.toFixed(2)} min`,
+              timestamp: d.timestamp_utc ? d.timestamp_utc.slice(11, 19) : '--',
+              temp: d.reactor_T_C !== undefined && d.reactor_T_C !== null ? Number(d.reactor_T_C).toFixed(2) : '--',
+              ph: d.pH !== undefined && d.pH !== null ? Number(d.pH).toFixed(2) : '--',
+              conductivity: d.conductivity !== undefined && d.conductivity !== null ? Number(d.conductivity).toFixed(1) : '--',
+              lux: d.lux !== undefined && d.lux !== null ? Number(d.lux).toFixed(1) : '--',
+              p_sol: d.p_sol !== undefined && d.p_sol !== null ? `${(Number(d.p_sol) * 100).toFixed(2)}%` : null
+            };
+          });
+          setSensorLogsData(mapped);
+        } else if (run.sensorLogs && run.sensorLogs.length > 0) {
+          setSensorLogsData(run.sensorLogs);
+        } else {
+          setSensorLogsData([]);
+        }
+      }
+    } catch (e) {
+      console.error("Failed to load sensor readings", e);
+      setSensorLogsData(run.sensorLogs || []);
+    } finally {
+      setIsLoadingLogs(false);
+    }
+  };
 
   // Fetch runs from backend database
   const fetchRuns = async () => {
@@ -636,14 +679,25 @@ export default function PastRunsScreen({
               )}
             </div>
 
-            {/* 3. View Sensor Readings Button */}
-            <div className="pt-2">
+            {/* 3. View Sensor Readings & Full Telemetry Actions */}
+            <div className="pt-2 flex flex-col sm:flex-row gap-3">
               <button
-                onClick={() => setShowSensorLogModal(true)}
-                className="w-full py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white font-semibold text-xs border border-slate-700 flex items-center justify-center gap-2 transition-colors"
+                onClick={() => handleOpenSensorLogs(selectedRun)}
+                className="flex-1 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white font-semibold text-xs border border-slate-700 flex items-center justify-center gap-2 transition-colors"
               >
                 <Activity className="w-4 h-4 text-orange-400" />
-                <span>View Sensor Readings</span>
+                <span>View Raw Sensor Log Table</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  setSelectedRun(null);
+                  if (onReviewRun) onReviewRun(selectedRun.rawRun || selectedRun);
+                }}
+                className="flex-1 py-3 rounded-xl bg-purple-600/20 hover:bg-purple-600/40 text-purple-300 border border-purple-500/30 font-semibold text-xs flex items-center justify-center gap-2 transition-colors"
+              >
+                <Activity className="w-4 h-4 text-purple-400" />
+                <span>Open Full Interactive Telemetry</span>
               </button>
             </div>
 
@@ -654,7 +708,7 @@ export default function PastRunsScreen({
       {/* Historic Sensor Log Modal Popup */}
       {showSensorLogModal && selectedRun && (
         <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="glass-panel max-w-2xl w-full rounded-3xl p-6 border border-slate-700 shadow-2xl space-y-4 relative animate-in zoom-in-95">
+          <div className="glass-panel max-w-3xl w-full rounded-3xl p-6 border border-slate-700 shadow-2xl space-y-4 relative animate-in zoom-in-95 max-h-[85vh] flex flex-col">
             <button
               onClick={() => setShowSensorLogModal(false)}
               className="absolute top-4 right-4 text-slate-400 hover:text-white p-2 rounded-lg hover:bg-slate-800"
@@ -662,45 +716,82 @@ export default function PastRunsScreen({
               <X className="w-5 h-5" />
             </button>
 
-            <div className="flex items-center gap-3 text-orange-400 border-b border-slate-800 pb-3">
-              <Activity className="w-5 h-5" />
-              <div>
-                <h3 className="font-bold text-white text-base">Historic Time-Series Sensor Log</h3>
-                <p className="text-xs text-slate-400 font-mono">Run: {selectedRun.id}</p>
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <div className="flex items-center gap-3 text-orange-400">
+                <Activity className="w-5 h-5" />
+                <div>
+                  <h3 className="font-bold text-white text-base">Recorded Sensor Log</h3>
+                  <p className="text-xs text-slate-400 font-mono">Run: {selectedRun.id} {selectedRun.is_simulated ? '(Simulated)' : '(Hardware)'}</p>
+                </div>
+              </div>
+
+              <div className="text-xs text-slate-400 font-mono mr-8">
+                {isLoadingLogs ? "Loading..." : `${sensorLogsData.length} records`}
               </div>
             </div>
 
-            <div className="overflow-x-auto max-h-60">
-              <table className="w-full text-left text-xs font-mono">
-                <thead>
-                  <tr className="text-slate-400 bg-slate-900">
-                    <th className="py-2 px-3">Timestamp</th>
-                    <th className="py-2 px-3">pH</th>
-                    <th className="py-2 px-3">Temperature (°C)</th>
-                    <th className="py-2 px-3">Conductimeter (mS/cm)</th>
-                    <th className="py-2 px-3">Turbidity (NTU)</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800">
-                  {(selectedRun.sensorLogs || []).length === 0 ? (
-                    <tr>
-                      <td colSpan={5} className="py-4 text-center text-slate-500">
-                        No local sensor logs cached for this run. View Telemetry curve for complete DAQ stream.
-                      </td>
+            <div className="overflow-x-auto flex-1 min-h-0 overflow-y-auto">
+              {isLoadingLogs ? (
+                <div className="py-12 text-center text-slate-400 animate-pulse font-mono text-xs">
+                  Loading sensor readings from database...
+                </div>
+              ) : sensorLogsData.length === 0 ? (
+                <div className="py-12 text-center text-slate-500 font-mono text-xs">
+                  No readings found in database for this run.
+                </div>
+              ) : (
+                <table className="w-full text-left text-xs font-mono">
+                  <thead className="sticky top-0 bg-slate-900 z-10">
+                    <tr className="text-slate-400 border-b border-slate-800">
+                      <th className="py-2.5 px-3">Reaction Time</th>
+                      <th className="py-2.5 px-3">UTC Time</th>
+                      <th className="py-2.5 px-3">Temp (°C)</th>
+                      <th className="py-2.5 px-3">pH</th>
+                      <th className="py-2.5 px-3">Conductivity (mS/cm)</th>
+                      <th className="py-2.5 px-3">Turbidity / Lux</th>
+                      {selectedRun.is_simulated && <th className="py-2.5 px-3 text-emerald-400">P_sol Yield</th>}
                     </tr>
-                  ) : (
-                    (selectedRun.sensorLogs || []).map((log, idx) => (
-                      <tr key={idx} className="text-slate-300">
-                        <td className="py-2 px-3 text-orange-400">{log.timestamp}</td>
-                        <td className="py-2 px-3">{log.ph}</td>
-                        <td className="py-2 px-3">{log.temp} °C</td>
-                        <td className="py-2 px-3">{log.conductimeter || 2.45} mS/cm</td>
-                        <td className="py-2 px-3">{log.turbidity || 18.5} NTU</td>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800">
+                    {sensorLogsData.map((log, idx) => (
+                      <tr key={idx} className="text-slate-300 hover:bg-slate-800/40">
+                        <td className="py-2 px-3 text-orange-400 font-bold">{log.time || log.timestamp}</td>
+                        <td className="py-2 px-3 text-slate-400">{log.timestamp}</td>
+                        <td className="py-2 px-3 text-emerald-400">{log.temp}°C</td>
+                        <td className="py-2 px-3 text-blue-400">{log.ph}</td>
+                        <td className="py-2 px-3">{log.conductivity}</td>
+                        <td className="py-2 px-3">{log.lux}</td>
+                        {selectedRun.is_simulated && (
+                          <td className="py-2 px-3 text-emerald-300 font-bold">
+                            {log.p_sol || '--'}
+                          </td>
+                        )}
                       </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+
+            <div className="flex items-center justify-between pt-3 border-t border-slate-800">
+              <button
+                onClick={() => {
+                  setShowSensorLogModal(false);
+                  setSelectedRun(null);
+                  if (onReviewRun) onReviewRun(selectedRun.rawRun || selectedRun);
+                }}
+                className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs transition-colors flex items-center gap-2 shadow-lg shadow-purple-600/20"
+              >
+                <Activity className="w-3.5 h-3.5" />
+                <span>Open Full Telemetry Dashboard</span>
+              </button>
+
+              <button
+                onClick={() => setShowSensorLogModal(false)}
+                className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition-colors"
+              >
+                Close
+              </button>
             </div>
           </div>
         </div>
