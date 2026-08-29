@@ -200,33 +200,80 @@ export default function ActiveRunScreen({ runConfig, onFinishRun, onCancelRun })
     }
   }, [isBackendConnected]);
 
+  const targetTimeMin = Number(runConfig.time) || 60;
+  const currentElapsedMin = runConfig.isSimulated ? simElapsedMins : elapsedSeconds / 60;
+  const progressPercent = Math.min(100, Math.max(0, (currentElapsedMin / targetTimeMin) * 100));
+  const isTargetReached = currentElapsedMin >= targetTimeMin;
+  const hasAutoStoppedRef = useRef(false);
+
+  // Auto-stop when target time reached (if enabled in run config)
+  useEffect(() => {
+    if (runConfig.autoStop !== false && isTargetReached && !hasAutoStoppedRef.current) {
+      hasAutoStoppedRef.current = true;
+      onFinishRun();
+    }
+  }, [isTargetReached, runConfig.autoStop, onFinishRun]);
+
   return (
     <div className="flex-1 max-w-7xl w-full mx-auto p-6 space-y-6 flex flex-col relative">
-      <div className="glass-card p-4 rounded-2xl border border-slate-800 flex items-center justify-between shadow-lg">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-orange-500/10 border border-orange-500/30 text-orange-400 flex items-center justify-center">
-            <Timer className="w-5 h-5 animate-pulse" />
-          </div>
-          <div>
-            <span className="text-[11px] font-mono uppercase tracking-wider text-slate-400">
-              {runConfig.isSimulated ? "Reaction Time" : "Elapsed Time"}
-            </span>
-            <div className="text-2xl font-bold font-mono text-white tracking-wider">
-              {runConfig.isSimulated ? formatSimTime(simElapsedMins) : formatTime(elapsedSeconds)}
+      <div className="glass-card p-4 rounded-2xl border border-slate-800 flex flex-col gap-3 shadow-lg">
+        <div className="flex items-center justify-between flex-wrap gap-4">
+          <div className="flex items-center gap-4">
+            <div className="w-11 h-11 rounded-xl bg-orange-500/10 border border-orange-500/30 text-orange-400 flex items-center justify-center">
+              <Timer className="w-5 h-5 animate-pulse" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-mono uppercase tracking-wider text-slate-400">
+                  {runConfig.isSimulated ? "Reaction Time" : "Elapsed Time"}
+                </span>
+                <span className="text-[11px] font-mono text-slate-500">
+                  / Target {targetTimeMin} min
+                </span>
+                {isTargetReached && (
+                  <span className="inline-flex items-center gap-1 text-[10px] text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-2 py-0.5 rounded font-mono font-bold animate-pulse">
+                    <Check className="w-3 h-3" /> Target Reached
+                  </span>
+                )}
+                {runConfig.autoStop !== false && (
+                  <span className="text-[10px] text-orange-400/80 bg-orange-500/10 border border-orange-500/20 px-1.5 py-0.5 rounded font-mono">
+                    Auto-Stop Active
+                  </span>
+                )}
+              </div>
+              <div className="text-2xl font-bold font-mono text-white tracking-wider flex items-baseline gap-2">
+                <span>{runConfig.isSimulated ? formatSimTime(simElapsedMins) : formatTime(elapsedSeconds)}</span>
+                <span className="text-xs text-slate-400 font-normal font-sans">
+                  ({currentElapsedMin.toFixed(1)} / {targetTimeMin.toFixed(0)} min — {progressPercent.toFixed(0)}%)
+                </span>
+              </div>
             </div>
           </div>
+
+          <div className="flex items-center gap-3 ml-auto">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-mono">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+              Active Batch: {runConfig.runName}
+            </span>
+            <button onClick={handleTakeAliquot} className="px-5 py-2.5 rounded-xl bg-blue-500 hover:bg-blue-600 text-white font-bold text-xs shadow-lg shadow-blue-500/20 cursor-pointer">
+              Take Aliquot (OED)
+            </button>
+            <button onClick={onFinishRun} className="px-5 py-2.5 rounded-xl bg-red-500 hover:bg-red-600 text-white font-bold text-xs shadow-lg shadow-red-500/20 cursor-pointer">
+              Stop Run
+            </button>
+          </div>
         </div>
-        <div className="flex items-center gap-3">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-mono">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-            Active Batch: {runConfig.runName}
-          </span>
-          <button onClick={handleTakeAliquot} className="px-5 py-2.5 rounded-xl bg-blue-500 hover:bg-blue-600 text-white font-bold text-xs shadow-lg shadow-blue-500/20">
-            Take Aliquot (OED)
-          </button>
-          <button onClick={onFinishRun} className="px-5 py-2.5 rounded-xl bg-red-500 hover:bg-red-600 text-white font-bold text-xs shadow-lg shadow-red-500/20">
-            Stop Run
-          </button>
+
+        {/* Target Time Progress Bar */}
+        <div className="w-full bg-slate-900 rounded-full h-1.5 overflow-hidden border border-slate-800">
+          <div 
+            className={`h-full transition-all duration-500 ${
+              isTargetReached 
+                ? 'bg-gradient-to-r from-emerald-500 to-teal-400' 
+                : 'bg-gradient-to-r from-orange-500 to-amber-400'
+            }`}
+            style={{ width: `${progressPercent}%` }}
+          />
         </div>
       </div>
 
