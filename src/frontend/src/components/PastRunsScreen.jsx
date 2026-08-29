@@ -26,6 +26,7 @@ export default function PastRunsScreen({
   // Selected Run Modal state
   const [selectedRun, setSelectedRun] = useState(null);
   const [runToDelete, setRunToDelete] = useState(null);
+  const [showSensorLogModal, setShowSensorLogModal] = useState(false);
   
   // Editing state inside Run Details modal
   const [isEditing, setIsEditing] = useState(false);
