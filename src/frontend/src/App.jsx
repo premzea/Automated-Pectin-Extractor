@@ -192,31 +192,7 @@ export default function App() {
       {/* Screen Views Controller */}
       <main className="flex-1 flex flex-col justify-center">
         {currentScreen === 'main' && (
-          <MainScreen 
-            onNavigate={navigateTo} 
-            recentRuns={recentRuns} 
-            onDeactivateRun={handleDeactivateRun} 
-            onDeleteRun={handleDeleteRun} 
-            onResumeRun={(run) => {
-              setActiveRunConfig({
-                ...JSON.parse(run.config_json || "{}"),
-                runName: run.run_id,
-                isSimulated: run.is_simulated,
-                deviceId: run.device_id,
-                startTime: run.start_time
-              });
-              navigateTo('active_run');
-            }}
-            onReviewRun={(run) => {
-              setActiveRunConfig({
-                ...JSON.parse(run.config_json || "{}"),
-                runName: run.run_id,
-                isSimulated: run.is_simulated,
-                deviceId: run.device_id,
-                startTime: run.start_time
-              });
-              navigateTo('review_run');
-            }} />
+          <MainScreen onNavigate={navigateTo} />
         )}
 
         {currentScreen === 'run_config' && (
@@ -251,6 +227,30 @@ export default function App() {
           <PastRunsScreen
             pastRuns={pastRuns}
             onUpdatePastRun={handleUpdatePastRun}
+            onDeactivateRun={handleDeactivateRun}
+            onDeleteRun={handleDeleteRun}
+            onResumeRun={(run) => {
+              const config = typeof run.config_json === 'string' ? JSON.parse(run.config_json || "{}") : (run.config || {});
+              setActiveRunConfig({
+                ...config,
+                runName: run.run_id || run.id,
+                isSimulated: run.is_simulated,
+                deviceId: run.device_id,
+                startTime: run.start_time || run.date
+              });
+              navigateTo('active_run');
+            }}
+            onReviewRun={(run) => {
+              const config = typeof run.config_json === 'string' ? JSON.parse(run.config_json || "{}") : (run.config || {});
+              setActiveRunConfig({
+                ...config,
+                runName: run.run_id || run.id,
+                isSimulated: run.is_simulated,
+                deviceId: run.device_id,
+                startTime: run.start_time || run.date
+              });
+              navigateTo('review_run');
+            }}
           />
         )}
         

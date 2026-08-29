@@ -859,7 +859,7 @@ async def get_active_runs():
     return active
 
 @app.get("/api/runs/recent")
-async def get_recent_runs(limit: int = 5):
+async def get_recent_runs(limit: int = 100):
     recent = []
     for is_sim in [False, True]:
         conn = get_db(is_simulated=is_sim)

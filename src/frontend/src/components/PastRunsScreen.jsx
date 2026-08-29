@@ -1,10 +1,21 @@
-import React, { useState } from 'react';
-import { Calendar, Database, Eye, Edit3, Save, X, Activity } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Calendar, Database, Eye, Edit3, Save, X, Activity, Play, StopCircle, Trash2, Sliders, CheckCircle2, History } from 'lucide-react';
 
-export default function PastRunsScreen({ pastRuns, onUpdatePastRun }) {
+export default function PastRunsScreen({ 
+  pastRuns = [], 
+  onUpdatePastRun,
+  onResumeRun,
+  onReviewRun,
+  onDeleteRun,
+  onDeactivateRun
+}) {
+  // Database runs state
+  const [dbRuns, setDbRuns] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+
   // Search & Filtering state
   const [searchId, setSearchId] = useState('');
-  const [searchName, setSearchName] = useState('');
+  const [statusFilter, setStatusFilter] = useState('ALL'); // 'ALL' | 'ACTIVE' | 'COMPLETED'
   
   // Date filter popup state
   const [showDateFilter, setShowDateFilter] = useState(false);
@@ -14,28 +25,92 @@ export default function PastRunsScreen({ pastRuns, onUpdatePastRun }) {
 
   // Selected Run Modal state
   const [selectedRun, setSelectedRun] = useState(null);
+  const [runToDelete, setRunToDelete] = useState(null);
   
   // Editing state inside Run Details modal
   const [isEditing, setIsEditing] = useState(false);
   const [editPectinMass, setEditPectinMass] = useState(0);
   const [editQuality, setEditQuality] = useState('');
 
-  // Sensor Log Modal state
-  const [showSensorLogModal, setShowSensorLogModal] = useState(false);
+  // Fetch runs from backend database
+  const fetchRuns = async () => {
+    try {
+      const res = await fetch("http://127.0.0.1:5000/api/runs/recent?limit=100");
+      if (res.ok) {
+        const data = await res.json();
+        setDbRuns(data);
+      }
+    } catch (e) {
+      console.error("Failed to fetch database runs", e);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchRuns();
+    const interval = setInterval(fetchRuns, 4000);
+    return () => clearInterval(interval);
+  }, []);
+
+  // Format runs: unify backend dbRuns and passed pastRuns
+  const allRuns = React.useMemo(() => {
+    // Map dbRuns to standard format
+    const formattedDbRuns = dbRuns.map(r => {
+      const config = JSON.parse(r.config_json || "{}");
+      const dateStr = r.start_time ? r.start_time.slice(0, 10) : new Date().toISOString().slice(0, 10);
+      return {
+        id: r.run_id,
+        run_id: r.run_id,
+        name: r.run_id,
+        date: dateStr,
+        device_id: r.device_id,
+        status: r.status || "COMPLETED",
+        is_simulated: r.is_simulated || false,
+        rawRun: r,
+        estimated: {
+          peelMass: config.peelMass,
+          time: config.time,
+          peakYieldTime: config.peakYieldTime || config.peakTime,
+          ph: config.ph,
+          temp: config.temp,
+          lsr: config.lsr,
+          ripeness: config.ripeness,
+          C_citric: config.C_citric,
+          d50_um: config.d50_um,
+          estYield: config.estYield || config.pectinYield,
+          estQuality: config.estQuality
+        },
+        results: {
+          peelMass: config.peelMass || 40,
+          pectinMass: 0,
+          quality: "Pending Analysis",
+          yield: 0
+        }
+      };
+    });
+
+    // Merge in any custom in-memory pastRuns not already in dbRuns
+    const existingIds = new Set(formattedDbRuns.map(r => r.id));
+    const extraRuns = pastRuns.filter(r => !existingIds.has(r.id));
+
+    return [...formattedDbRuns, ...extraRuns];
+  }, [dbRuns, pastRuns]);
 
   // Filter runs logic
-  const filteredRuns = pastRuns.filter((run) => {
-    // ID filter
+  const filteredRuns = allRuns.filter((run) => {
+    // Status filter
+    if (statusFilter === 'ACTIVE' && run.status !== 'RUNNING') return false;
+    if (statusFilter === 'COMPLETED' && run.status === 'RUNNING') return false;
+
+    // ID / Name filter
     if (searchId && !run.id.toLowerCase().includes(searchId.toLowerCase())) {
       return false;
     }
-    // Name filter
-    if (searchName && !run.name.toLowerCase().includes(searchName.toLowerCase())) {
-      return false;
-    }
+
     // Date filter (Year, Month, Day)
     if (filterYear || filterMonth || filterDay) {
-      const [y, m, d] = run.date.split('-');
+      const [y, m, d] = (run.date || '').split('-');
       if (filterYear && y !== filterYear) return false;
       if (filterMonth && m !== filterMonth.padStart(2, '0')) return false;
       if (filterDay && d !== filterDay.padStart(2, '0')) return false;
@@ -43,13 +118,13 @@ export default function PastRunsScreen({ pastRuns, onUpdatePastRun }) {
     return true;
   });
 
-  const hasActiveFilter = Boolean(searchId || searchName || filterYear || filterMonth || filterDay);
+  const hasActiveFilter = Boolean(searchId || filterYear || filterMonth || filterDay || statusFilter !== 'ALL');
 
   // Open Run Details
   const handleOpenRun = (run) => {
     setSelectedRun(run);
-    setEditPectinMass(run.results.pectinMass);
-    setEditQuality(run.results.quality);
+    setEditPectinMass(run.results?.pectinMass || 0);
+    setEditQuality(run.results?.quality || 'Pending Analysis');
     setIsEditing(false);
   };
 
@@ -62,8 +137,8 @@ export default function PastRunsScreen({ pastRuns, onUpdatePastRun }) {
   const handleSaveEdit = () => {
     if (!selectedRun) return;
 
-    const newPectin = parseFloat(editPectinMass);
-    const peel = selectedRun.results.peelMass;
+    const newPectin = parseFloat(editPectinMass) || 0;
+    const peel = selectedRun.results?.peelMass || selectedRun.estimated?.peelMass || 1;
     const newYield = peel > 0 ? Number(((newPectin / peel) * 100).toFixed(2)) : 0;
 
     const updatedRun = {
@@ -76,57 +151,86 @@ export default function PastRunsScreen({ pastRuns, onUpdatePastRun }) {
       }
     };
 
-    onUpdatePastRun(updatedRun);
+    if (onUpdatePastRun) onUpdatePastRun(updatedRun);
     setSelectedRun(updatedRun);
     setIsEditing(false);
   };
 
   return (
-    <div className="flex-1 max-w-6xl w-full mx-auto p-6 space-y-6 flex flex-col justify-between">
+    <div className="flex-1 max-w-7xl w-full mx-auto p-6 space-y-6 flex flex-col justify-between">
       <div className="space-y-6">
         
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-800 pb-4 gap-4">
           <div>
-            <span className="text-xs font-semibold uppercase tracking-wider text-orange-400">Database Archive</span>
-            <h2 className="text-3xl font-bold text-white tracking-tight mt-1">Past Runs History</h2>
+            <span className="text-xs font-semibold uppercase tracking-wider text-orange-400">Archive & Execution History</span>
+            <h2 className="text-3xl font-bold text-white tracking-tight mt-1">Past Runs Database</h2>
           </div>
 
-          <div className="text-xs text-slate-400 font-mono">
-            Total Logged Runs: <span className="text-orange-400 font-bold">{pastRuns.length}</span>
+          <div className="flex items-center gap-3">
+            {/* Status Filter Tabs */}
+            <div className="flex bg-slate-900 p-1 rounded-xl border border-slate-800 text-xs font-medium">
+              <button
+                onClick={() => setStatusFilter('ALL')}
+                className={`px-3 py-1.5 rounded-lg transition-colors ${statusFilter === 'ALL' ? 'bg-orange-500 text-white font-bold' : 'text-slate-400 hover:text-white'}`}
+              >
+                All ({allRuns.length})
+              </button>
+              <button
+                onClick={() => setStatusFilter('ACTIVE')}
+                className={`px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 ${statusFilter === 'ACTIVE' ? 'bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-500/40' : 'text-slate-400 hover:text-white'}`}
+              >
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                Active ({allRuns.filter(r => r.status === 'RUNNING').length})
+              </button>
+              <button
+                onClick={() => setStatusFilter('COMPLETED')}
+                className={`px-3 py-1.5 rounded-lg transition-colors ${statusFilter === 'COMPLETED' ? 'bg-slate-800 text-white font-bold' : 'text-slate-400 hover:text-white'}`}
+              >
+                Completed ({allRuns.filter(r => r.status !== 'RUNNING').length})
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* No Runs Found Banner */}
-        {filteredRuns.length === 0 && hasActiveFilter && (
-          <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-sm flex items-center justify-between animate-in fade-in">
-            <div className="flex items-center gap-2">
-              <Database className="w-4 h-4 text-amber-400" />
-              <span className="font-semibold">No runs found matching your search query.</span>
-            </div>
-            <button
-              onClick={() => {
-                setSearchId('');
-                setSearchName('');
-                setFilterYear('');
-                setFilterMonth('');
-                setFilterDay('');
-              }}
-              className="text-xs text-amber-400 hover:text-amber-300 underline font-medium"
-            >
-              Clear Filters
-            </button>
+        {/* Filter bar */}
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3 flex-1 max-w-md">
+            <input
+              type="text"
+              value={searchId}
+              onChange={(e) => setSearchId(e.target.value)}
+              placeholder="Search by Run ID..."
+              className="w-full bg-slate-900 border border-slate-800 focus:border-orange-500 rounded-xl px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none font-mono"
+            />
           </div>
-        )}
 
-        {/* Run History Table */}
+          <div className="flex items-center gap-3">
+            {hasActiveFilter && (
+              <button
+                onClick={() => {
+                  setSearchId('');
+                  setStatusFilter('ALL');
+                  setFilterYear('');
+                  setFilterMonth('');
+                  setFilterDay('');
+                }}
+                className="text-xs text-orange-400 hover:text-orange-300 underline font-medium"
+              >
+                Reset Filters
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Runs List Table */}
         <div className="glass-card rounded-2xl border border-slate-800 overflow-hidden shadow-xl">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="bg-slate-900/90 text-slate-300 border-b border-slate-800">
                   
-                  {/* Date Column Header with Filter Dropdown */}
+                  {/* Date Header with Filter Dropdown */}
                   <th className="py-3.5 px-6 font-semibold relative">
                     <div className="flex items-center justify-between gap-2">
                       <span>Date</span>
@@ -143,10 +247,10 @@ export default function PastRunsScreen({ pastRuns, onUpdatePastRun }) {
                       </button>
                     </div>
 
-                    {/* Date Search Popup / Dropdown */}
+                    {/* Date Filter Dropdown */}
                     {showDateFilter && (
-                      <div className="absolute top-12 left-6 z-30 bg-slate-900 border border-slate-700 rounded-xl p-4 shadow-2xl space-y-3 w-64 text-xs font-normal">
-                        <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+                      <div className="absolute top-12 left-6 z-30 bg-slate-900 border border-slate-700 rounded-xl p-3 shadow-2xl space-y-2 text-xs font-mono min-w-[200px]">
+                        <div className="flex items-center justify-between pb-1 border-b border-slate-800">
                           <span className="font-bold text-white">Filter Date</span>
                           <button onClick={() => setShowDateFilter(false)} className="text-slate-400 hover:text-white">
                             <X className="w-3.5 h-3.5" />
@@ -155,7 +259,7 @@ export default function PastRunsScreen({ pastRuns, onUpdatePastRun }) {
 
                         <div className="space-y-2">
                           <div>
-                            <label className="block text-slate-400 text-[10px] mb-0.5">Year (e.g. 2026)</label>
+                            <label className="block text-slate-400 text-[10px] mb-0.5">Year</label>
                             <input
                               type="text"
                               value={filterYear}
@@ -167,22 +271,22 @@ export default function PastRunsScreen({ pastRuns, onUpdatePastRun }) {
 
                           <div className="grid grid-cols-2 gap-2">
                             <div>
-                              <label className="block text-slate-400 text-[10px] mb-0.5">Month (1-12)</label>
+                              <label className="block text-slate-400 text-[10px] mb-0.5">Month</label>
                               <input
                                 type="text"
                                 value={filterMonth}
                                 onChange={(e) => setFilterMonth(e.target.value)}
-                                placeholder="07"
+                                placeholder="08"
                                 className="w-full bg-slate-950 border border-slate-800 rounded px-2 py-1 text-white"
                               />
                             </div>
                             <div>
-                              <label className="block text-slate-400 text-[10px] mb-0.5">Day (1-31)</label>
+                              <label className="block text-slate-400 text-[10px] mb-0.5">Day</label>
                               <input
                                 type="text"
                                 value={filterDay}
                                 onChange={(e) => setFilterDay(e.target.value)}
-                                placeholder="28"
+                                placeholder="29"
                                 className="w-full bg-slate-950 border border-slate-800 rounded px-2 py-1 text-white"
                               />
                             </div>
@@ -205,69 +309,139 @@ export default function PastRunsScreen({ pastRuns, onUpdatePastRun }) {
                     )}
                   </th>
 
-                  {/* Run ID Column Header with Inline Search */}
-                  <th className="py-3.5 px-6 font-semibold">
-                    <div className="space-y-1">
-                      <span>Run ID</span>
-                      <div className="relative">
-                        <input
-                          type="text"
-                          value={searchId}
-                          onChange={(e) => setSearchId(e.target.value)}
-                          placeholder="Filter ID..."
-                          className="w-full bg-slate-950 border border-slate-800 focus:border-orange-500 rounded-lg px-2.5 py-1 text-xs text-white placeholder-slate-500 focus:outline-none font-mono"
-                        />
-                      </div>
-                    </div>
-                  </th>
-
-                  {/* Run Name Column Header with Inline Search */}
-                  <th className="py-3.5 px-6 font-semibold">
-                    <div className="space-y-1">
-                      <span>Run Name</span>
-                      <div className="relative">
-                        <input
-                          type="text"
-                          value={searchName}
-                          onChange={(e) => setSearchName(e.target.value)}
-                          placeholder="Filter Name..."
-                          className="w-full bg-slate-950 border border-slate-800 focus:border-orange-500 rounded-lg px-2.5 py-1 text-xs text-white placeholder-slate-500 focus:outline-none font-sans"
-                        />
-                      </div>
-                    </div>
-                  </th>
-
-                  {/* Action Column */}
-                  <th className="py-3.5 px-6 text-right font-semibold">Action</th>
+                  <th className="py-3.5 px-6 font-semibold">Run ID</th>
+                  <th className="py-3.5 px-6 font-semibold">Status</th>
+                  <th className="py-3.5 px-6 font-semibold">Target Conditions</th>
+                  <th className="py-3.5 px-6 text-right font-semibold">Actions</th>
                 </tr>
               </thead>
 
               <tbody className="divide-y divide-slate-800">
-                {filteredRuns.map((run) => (
-                  <tr
-                    key={run.id}
-                    onClick={() => handleOpenRun(run)}
-                    className="hover:bg-slate-800/50 transition-colors cursor-pointer group"
-                  >
-                    <td className="py-4 px-6 text-slate-300 font-mono text-xs">{run.date}</td>
-                    <td className="py-4 px-6 font-mono font-bold text-orange-400 group-hover:text-orange-300">
-                      {run.id}
-                    </td>
-                    <td className="py-4 px-6 text-white font-medium">{run.name}</td>
-                    <td className="py-4 px-6 text-right">
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleOpenRun(run);
-                        }}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 group-hover:bg-orange-500 text-slate-300 group-hover:text-white text-xs font-semibold transition-colors"
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                        <span>View Details</span>
-                      </button>
+                {filteredRuns.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="py-10 text-center text-slate-500 font-mono">
+                      No runs found in database. Start a new run to log data.
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  filteredRuns.map((run) => {
+                    const isRunning = run.status === 'RUNNING';
+                    const est = run.estimated || {};
+                    return (
+                      <tr
+                        key={run.id}
+                        className="hover:bg-slate-800/40 transition-colors group"
+                      >
+                        <td className="py-4 px-6 text-slate-300 font-mono text-xs">{run.date}</td>
+                        
+                        <td className="py-4 px-6 font-mono font-bold text-orange-400">
+                          <div className="flex items-center gap-2">
+                            <span>{run.id}</span>
+                            {run.is_simulated && (
+                              <span className="text-[10px] text-purple-300 border border-purple-500/30 bg-purple-500/10 px-1.5 py-0.5 rounded font-sans">
+                                SIM
+                              </span>
+                            )}
+                          </div>
+                          <span className="text-[11px] text-slate-500 font-normal block font-sans mt-0.5">
+                            Device: {run.device_id || 'SIM-1'}
+                          </span>
+                        </td>
+
+                        <td className="py-4 px-6">
+                          <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono ${
+                            isRunning 
+                              ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-bold' 
+                              : 'bg-slate-800 text-slate-400 border border-slate-700'
+                          }`}>
+                            <span className={`w-1.5 h-1.5 rounded-full ${isRunning ? 'bg-emerald-400 animate-pulse' : 'bg-slate-500'}`} />
+                            {isRunning ? 'ACTIVE' : 'COMPLETED'}
+                          </span>
+                        </td>
+
+                        <td className="py-4 px-6">
+                          <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
+                            {est.temp !== undefined && (
+                              <span className="bg-slate-900 px-2 py-0.5 rounded border border-slate-800 text-slate-300">
+                                {est.temp}°C
+                              </span>
+                            )}
+                            {est.ph !== undefined && (
+                              <span className="bg-slate-900 px-2 py-0.5 rounded border border-slate-800 text-slate-300">
+                                pH {est.ph}
+                              </span>
+                            )}
+                            {est.peelMass !== undefined && (
+                              <span className="bg-slate-900 px-2 py-0.5 rounded border border-slate-800 text-slate-300">
+                                {est.peelMass}g
+                              </span>
+                            )}
+                            {est.ripeness && (
+                              <span className="bg-slate-900 px-2 py-0.5 rounded border border-slate-800 text-slate-400 truncate max-w-[120px]">
+                                {est.ripeness}
+                              </span>
+                            )}
+                          </div>
+                        </td>
+
+                        <td className="py-4 px-6 text-right">
+                          <div className="flex items-center justify-end gap-2">
+                            {/* Delete button */}
+                            <button
+                              onClick={() => setRunToDelete(run.rawRun || { run_id: run.id, is_simulated: run.is_simulated, device_id: run.device_id })}
+                              className="p-2 text-slate-500 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
+                              title="Delete Run from Database"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+
+                            {/* If Running: Monitor & Stop */}
+                            {isRunning ? (
+                              <>
+                                <button
+                                  onClick={() => onDeactivateRun && onDeactivateRun(run.rawRun || { run_id: run.id, is_simulated: run.is_simulated, device_id: run.device_id })}
+                                  className="p-2 bg-orange-500/10 hover:bg-orange-500/20 text-orange-400 rounded-lg transition-colors"
+                                  title="Stop Active Run"
+                                >
+                                  <StopCircle className="w-4 h-4" />
+                                </button>
+                                <button
+                                  onClick={() => onResumeRun && onResumeRun(run.rawRun || { run_id: run.id, is_simulated: run.is_simulated, device_id: run.device_id, start_time: run.date })}
+                                  className="px-3.5 py-1.5 bg-emerald-500/20 hover:bg-emerald-500/40 text-emerald-300 font-bold rounded-lg text-xs transition-colors flex items-center gap-1.5"
+                                >
+                                  <Play className="w-3.5 h-3.5 fill-current" />
+                                  <span>Monitor</span>
+                                </button>
+                              </>
+                            ) : (
+                              <>
+                                {/* Details Modal Button */}
+                                <button
+                                  onClick={() => handleOpenRun(run)}
+                                  className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-xs font-semibold transition-colors flex items-center gap-1.5"
+                                  title="Target Conditions & Lab Results"
+                                >
+                                  <Sliders className="w-3.5 h-3.5" />
+                                  <span>Target & Results</span>
+                                </button>
+
+                                {/* Telemetry Review Button */}
+                                <button
+                                  onClick={() => onReviewRun && onReviewRun(run.rawRun || { run_id: run.id, is_simulated: run.is_simulated, device_id: run.device_id, start_time: run.date })}
+                                  className="px-3 py-1.5 rounded-lg bg-purple-600/20 hover:bg-purple-600/40 text-purple-300 border border-purple-500/30 text-xs font-semibold transition-colors flex items-center gap-1.5"
+                                  title="View Telemetry Curves"
+                                >
+                                  <Activity className="w-3.5 h-3.5" />
+                                  <span>Telemetry</span>
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
               </tbody>
             </table>
           </div>
@@ -507,17 +681,56 @@ export default function PastRunsScreen({ pastRuns, onUpdatePastRun }) {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-800">
-                  {selectedRun.sensorLogs.map((log, idx) => (
-                    <tr key={idx} className="text-slate-300">
-                      <td className="py-2 px-3 text-orange-400">{log.timestamp}</td>
-                      <td className="py-2 px-3">{log.ph}</td>
-                      <td className="py-2 px-3">{log.temp} °C</td>
-                      <td className="py-2 px-3">{log.conductimeter || 2.45} mS/cm</td>
-                      <td className="py-2 px-3">{log.turbidity || 18.5} NTU</td>
+                  {(selectedRun.sensorLogs || []).length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="py-4 text-center text-slate-500">
+                        No local sensor logs cached for this run. View Telemetry curve for complete DAQ stream.
+                      </td>
                     </tr>
-                  ))}
+                  ) : (
+                    (selectedRun.sensorLogs || []).map((log, idx) => (
+                      <tr key={idx} className="text-slate-300">
+                        <td className="py-2 px-3 text-orange-400">{log.timestamp}</td>
+                        <td className="py-2 px-3">{log.ph}</td>
+                        <td className="py-2 px-3">{log.temp} °C</td>
+                        <td className="py-2 px-3">{log.conductimeter || 2.45} mS/cm</td>
+                        <td className="py-2 px-3">{log.turbidity || 18.5} NTU</td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {runToDelete && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="bg-slate-900 border border-slate-700 rounded-2xl p-6 max-w-sm w-full shadow-2xl relative overflow-hidden">
+            <div className="absolute top-0 left-0 w-full h-1 bg-red-500" />
+            <h3 className="text-lg font-bold text-white mb-2">Delete Run?</h3>
+            <p className="text-slate-400 text-sm mb-6 leading-relaxed">
+              Are you sure you want to permanently delete run <span className="font-mono text-orange-400">{runToDelete.run_id}</span>? All historical telemetry and data will be lost.
+            </p>
+            <div className="flex gap-3">
+              <button 
+                onClick={() => setRunToDelete(null)}
+                className="flex-1 py-2.5 rounded-xl font-bold text-sm bg-slate-800 hover:bg-slate-700 text-white transition-colors"
+              >
+                Cancel
+              </button>
+              <button 
+                onClick={() => {
+                  if (onDeleteRun) onDeleteRun(runToDelete);
+                  setRunToDelete(null);
+                  fetchRuns();
+                }}
+                className="flex-1 py-2.5 rounded-xl font-bold text-sm bg-red-500 hover:bg-red-600 text-white transition-colors shadow-lg shadow-red-500/20"
+              >
+                Delete
+              </button>
             </div>
           </div>
         </div>
