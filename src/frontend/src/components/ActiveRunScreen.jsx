@@ -170,21 +170,21 @@ export default function ActiveRunScreen({ runConfig, onFinishRun, onCancelRun })
             dataBufferRef.current.push(pt);
             totalPointsRef.current += 1;
             
-            // Keep buffer reasonable
-            if (dataBufferRef.current.length > 300) {
-              dataBufferRef.current = dataBufferRef.current.slice(-300);
+            // Keep buffer reasonable (150 points max for smooth SVG DOM performance)
+            if (dataBufferRef.current.length > 150) {
+              dataBufferRef.current = dataBufferRef.current.slice(-150);
             }
         }
       } catch (e) {}
     };
 
-    // Throttle rendering to 2Hz
+    // Throttle rendering to 1Hz (1000ms) for smooth browser responsiveness
     const renderInterval = setInterval(() => {
       if (dataBufferRef.current.length > 0) {
         setChartData([...dataBufferRef.current]);
         setLatestReading(dataBufferRef.current[dataBufferRef.current.length - 1]);
       }
-    }, 500); // 2Hz
+    }, 1000); // 1Hz
 
     return () => {
       ws.close();
@@ -253,8 +253,8 @@ export default function ActiveRunScreen({ runConfig, onFinishRun, onCancelRun })
                   <YAxis domain={['auto', 'auto']} stroke="#94a3b8" />
                   <Tooltip contentStyle={{ backgroundColor: '#0f172a', border: 'none' }} />
                   <Legend />
-                  <Line type="monotone" dataKey="measured_temp" stroke="#f97316" strokeWidth={2} name="Measured T (°C)" dot={false} />
-                  <Line type="monotone" dataKey="true_temp" stroke="#22d3ee" strokeDasharray="5 5" strokeWidth={2} name="True T (°C)" dot={false} />
+                  <Line type="linear" dataKey="measured_temp" stroke="#f97316" strokeWidth={2} name="Measured T (°C)" dot={false} isAnimationActive={false} />
+                  <Line type="linear" dataKey="true_temp" stroke="#22d3ee" strokeDasharray="5 5" strokeWidth={2} name="True T (°C)" dot={false} isAnimationActive={false} />
                 </LineChart>
               </ResponsiveContainer>
             </div>
@@ -266,8 +266,8 @@ export default function ActiveRunScreen({ runConfig, onFinishRun, onCancelRun })
                   <YAxis domain={['auto', 'auto']} stroke="#94a3b8" />
                   <Tooltip contentStyle={{ backgroundColor: '#0f172a', border: 'none' }} />
                   <Legend />
-                  <Line type="monotone" dataKey="measured_ph" stroke="#8b5cf6" strokeWidth={2} name="Measured pH" dot={false} />
-                  <Line type="monotone" dataKey="true_ph" stroke="#22d3ee" strokeDasharray="5 5" strokeWidth={2} name="True pH" dot={false} />
+                  <Line type="linear" dataKey="measured_ph" stroke="#8b5cf6" strokeWidth={2} name="Measured pH" dot={false} isAnimationActive={false} />
+                  <Line type="linear" dataKey="true_ph" stroke="#22d3ee" strokeDasharray="5 5" strokeWidth={2} name="True pH" dot={false} isAnimationActive={false} />
                 </LineChart>
               </ResponsiveContainer>
             </div>
@@ -287,10 +287,10 @@ export default function ActiveRunScreen({ runConfig, onFinishRun, onCancelRun })
                       <YAxis domain={['auto', 'auto']} stroke="#94a3b8" />
                       <Tooltip contentStyle={{ backgroundColor: '#0f172a', border: 'none' }} />
                       <Legend />
-                      <Line type="monotone" dataKey="p_matrix" stroke="#64748b" strokeWidth={2} name="P_matrix" dot={false} />
-                      <Line type="monotone" dataKey="p_sol" stroke="#22c55e" strokeWidth={2} name="P_sol (Product)" dot={false} />
-                      <Line type="monotone" dataKey="p_low_mw" stroke="#eab308" strokeWidth={2} name="P_lowMW (Degraded)" dot={false} />
-                      <Line type="monotone" dataKey="p_loss" stroke="#ef4444" strokeWidth={2} name="P_loss" dot={false} />
+                      <Line type="linear" dataKey="p_matrix" stroke="#64748b" strokeWidth={2} name="P_matrix" dot={false} isAnimationActive={false} />
+                      <Line type="linear" dataKey="p_sol" stroke="#22c55e" strokeWidth={2} name="P_sol (Product)" dot={false} isAnimationActive={false} />
+                      <Line type="linear" dataKey="p_low_mw" stroke="#eab308" strokeWidth={2} name="P_lowMW (Degraded)" dot={false} isAnimationActive={false} />
+                      <Line type="linear" dataKey="p_loss" stroke="#ef4444" strokeWidth={2} name="P_loss" dot={false} isAnimationActive={false} />
                     </LineChart>
                   </ResponsiveContainer>
                 </div>
