@@ -295,39 +295,68 @@ export default function PastRunsScreen({ pastRuns, onUpdatePastRun }) {
             </div>
 
             {/* 1. Target Conditions (Estimated Parameters) Card */}
-            {/* Request: Added Peak Yield Time right after Time */}
             <div className="glass-card p-4 rounded-2xl border border-slate-800 space-y-2">
-              <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider">Target Conditions (Estimated Parameters)</h4>
+              <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider">Target Conditions & Model Estimates</h4>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs font-mono">
                   <thead>
                     <tr className="text-orange-400 border-b border-slate-800">
                       <th className="py-2 px-3 bg-orange-500/10 rounded-l-lg font-bold">Peel Mass</th>
                       <th className="py-2 px-3">Time</th>
-                      <th className="py-2 px-3 text-purple-300">Peak Yield Time</th>
                       <th className="py-2 px-3">pH</th>
                       <th className="py-2 px-3">Temp</th>
                       <th className="py-2 px-3">LSR</th>
                       <th className="py-2 px-3">Ripeness</th>
                       <th className="py-2 px-3">Citric Acid</th>
                       <th className="py-2 px-3">Particle Size</th>
-                      <th className="py-2 px-3 text-purple-300">Estimated Pectin Yield</th>
-                      <th className="py-2 px-3 rounded-r-lg text-purple-300">Estimated Quality</th>
+                      <th className="py-2 px-3 text-purple-300 bg-purple-500/10">Peak Yield Time</th>
+                      <th className="py-2 px-3 text-purple-300 bg-purple-500/10">Estimated Pectin Yield</th>
+                      <th className="py-2 px-3 rounded-r-lg text-purple-300 bg-purple-500/10">Estimated Quality</th>
                     </tr>
                   </thead>
                   <tbody>
                     <tr className="text-white">
-                      <td className="py-3 px-3 text-white">{selectedRun.estimated?.peelMass || '--'} g</td>
-                      <td className="py-3 px-3 text-slate-300">{selectedRun.estimated?.time || '--'} min</td>
-                      <td className="py-3 px-3 text-purple-200 font-bold">{selectedRun.estimated?.peakTime || '--'} min</td>
-                      <td className="py-3 px-3 text-slate-300">{selectedRun.estimated?.ph || '--'}</td>
-                      <td className="py-3 px-3 text-slate-300">{selectedRun.estimated?.temp || '--'} °C</td>
-                      <td className="py-3 px-3 text-slate-300">{selectedRun.estimated?.lsr || '--'} L/kg</td>
-                      <td className="py-3 px-3 text-slate-300">{selectedRun.estimated?.ripeness || '--'}</td>
-                      <td className="py-3 px-3 text-slate-300">{selectedRun.estimated?.C_citric || '0.05'} M</td>
-                      <td className="py-3 px-3 text-slate-300">{selectedRun.estimated?.d50_um || '300'} μm</td>
-                      <td className="py-3 px-3 text-purple-200 font-bold">{selectedRun.estimated?.pectinYield || '--'}%</td>
-                      <td className="py-3 px-3 text-purple-300">{selectedRun.estimated.estQuality || 'High Grade (DE > 65%)'}</td>
+                      <td className="py-3 px-3 text-white">
+                        {selectedRun.estimated?.peelMass !== undefined ? `${selectedRun.estimated.peelMass} g` : (selectedRun.results?.peelMass !== undefined ? `${selectedRun.results.peelMass} g` : '--')}
+                      </td>
+                      <td className="py-3 px-3 text-slate-300">
+                        {selectedRun.estimated?.time !== undefined ? `${selectedRun.estimated.time} min` : '--'}
+                      </td>
+                      <td className="py-3 px-3 text-slate-300">
+                        {selectedRun.estimated?.ph ?? '--'}
+                      </td>
+                      <td className="py-3 px-3 text-slate-300">
+                        {selectedRun.estimated?.temp !== undefined ? `${selectedRun.estimated.temp} °C` : '--'}
+                      </td>
+                      <td className="py-3 px-3 text-slate-300">
+                        {selectedRun.estimated?.lsr !== undefined ? `${selectedRun.estimated.lsr} L/kg` : '--'}
+                      </td>
+                      <td className="py-3 px-3 text-slate-300">
+                        {selectedRun.estimated?.ripeness ?? '--'}
+                      </td>
+                      <td className="py-3 px-3 text-slate-300">
+                        {selectedRun.estimated?.C_citric !== undefined ? `${selectedRun.estimated.C_citric} M` : '0.05 M'}
+                      </td>
+                      <td className="py-3 px-3 text-slate-300">
+                        {selectedRun.estimated?.d50_um !== undefined ? `${selectedRun.estimated.d50_um} μm` : '300 μm'}
+                      </td>
+                      <td className="py-3 px-3 text-purple-200 font-bold bg-purple-500/5">
+                        {selectedRun.estimated?.peakYieldTime !== undefined 
+                          ? `${selectedRun.estimated.peakYieldTime} min` 
+                          : (selectedRun.estimated?.peakTime !== undefined 
+                              ? `${selectedRun.estimated.peakTime} min` 
+                              : '--')}
+                      </td>
+                      <td className="py-3 px-3 text-purple-200 font-bold bg-purple-500/5">
+                        {selectedRun.estimated?.estYield !== undefined 
+                          ? `${selectedRun.estimated.estYield}%` 
+                          : (selectedRun.estimated?.pectinYield !== undefined 
+                              ? `${selectedRun.estimated.pectinYield}%` 
+                              : '--')}
+                      </td>
+                      <td className="py-3 px-3 text-purple-300 bg-purple-500/5">
+                        {selectedRun.estimated?.estQuality || selectedRun.estimated?.quality || '--'}
+                      </td>
                     </tr>
                   </tbody>
                 </table>

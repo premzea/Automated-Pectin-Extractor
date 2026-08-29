@@ -119,12 +119,15 @@ export default function App() {
         estimated: {
           peelMass: activeRunConfig.peelMass,
           time: activeRunConfig.time,
+          peakYieldTime: activeRunConfig.peakYieldTime || activeRunConfig.peakTime || (activeRunConfig.time ? Math.round(activeRunConfig.time * 0.85) : null),
           ph: activeRunConfig.ph,
           temp: activeRunConfig.temp,
           lsr: activeRunConfig.lsr,
           ripeness: activeRunConfig.ripeness,
-          estYield: activeRunConfig.estYield || 11.5,
-          estQuality: activeRunConfig.estQuality || "High Grade (DE > 65%)"
+          C_citric: activeRunConfig.C_citric || 0.05,
+          d50_um: activeRunConfig.d50_um || 300,
+          estYield: activeRunConfig.estYield || activeRunConfig.pectinYield || null,
+          estQuality: activeRunConfig.estQuality || null
         },
         results: {
           peelMass: activeRunConfig.peelMass,
