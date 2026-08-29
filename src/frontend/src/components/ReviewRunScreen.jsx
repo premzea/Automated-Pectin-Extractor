@@ -139,6 +139,7 @@ export default function ReviewRunScreen({ runConfig, onBack }) {
                     contentStyle={{ backgroundColor: '#0f172a', border: '1px solid #334155', borderRadius: '8px' }}
                     itemStyle={{ fontFamily: 'monospace' }}
                     labelFormatter={(label) => `t = ${Number(label).toFixed(2)} min`}
+                    formatter={(val) => (typeof val === 'number' ? val.toFixed(4) : val)}
                   />
                   <Legend wrapperStyle={{ paddingTop: '20px' }} />
                   <ReferenceLine y={runConfig.temp} yAxisId="left" stroke="#34d399" strokeDasharray="3 3" opacity={0.3} />
@@ -171,6 +172,7 @@ export default function ReviewRunScreen({ runConfig, onBack }) {
                       contentStyle={{ backgroundColor: '#0f172a', border: '1px solid #334155', borderRadius: '8px' }}
                       itemStyle={{ fontFamily: 'monospace' }}
                       labelFormatter={(label) => `t = ${Number(label).toFixed(2)} min`}
+                      formatter={(val) => (typeof val === 'number' ? val.toFixed(4) : val)}
                     />
                     <Legend wrapperStyle={{ paddingTop: '20px' }} />
                     <Line type="monotone" dataKey="p_matrix" name="Protopectin" stroke="#94a3b8" strokeWidth={2} dot={false} isAnimationActive={false} />

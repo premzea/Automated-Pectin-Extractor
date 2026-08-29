@@ -428,7 +428,9 @@ export default function SimulationCampaignScreen({ initialState }) {
                     <YAxis stroke="#475569" tick={{ fill: '#64748b', fontSize: 12 }} domain={[0, 'auto']} />
                     <Tooltip 
                       contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', borderRadius: '8px' }}
-                      itemStyle={{ color: '#e2e8f0' }}
+                      itemStyle={{ color: '#e2e8f0', fontFamily: 'monospace' }}
+                      formatter={(val) => (typeof val === 'number' ? `${val.toFixed(4)}%` : val)}
+                      labelFormatter={(label) => `Run #${label}`}
                     />
                     <Line 
                       type="monotone" 

@@ -251,7 +251,11 @@ export default function ActiveRunScreen({ runConfig, onFinishRun, onCancelRun })
                   <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
                   <XAxis dataKey="time" stroke="#94a3b8" />
                   <YAxis domain={['auto', 'auto']} stroke="#94a3b8" />
-                  <Tooltip contentStyle={{ backgroundColor: '#0f172a', border: 'none' }} />
+                  <Tooltip 
+                    contentStyle={{ backgroundColor: '#0f172a', border: '1px solid #334155', borderRadius: '8px' }}
+                    itemStyle={{ fontFamily: 'monospace' }}
+                    formatter={(val) => (typeof val === 'number' ? val.toFixed(4) : val)}
+                  />
                   <Legend />
                   <Line type="linear" dataKey="measured_temp" stroke="#f97316" strokeWidth={2} name="Measured T (°C)" dot={false} isAnimationActive={false} />
                   <Line type="linear" dataKey="true_temp" stroke="#22d3ee" strokeDasharray="5 5" strokeWidth={2} name="True T (°C)" dot={false} isAnimationActive={false} />
@@ -264,7 +268,11 @@ export default function ActiveRunScreen({ runConfig, onFinishRun, onCancelRun })
                   <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
                   <XAxis dataKey="time" stroke="#94a3b8" />
                   <YAxis domain={['auto', 'auto']} stroke="#94a3b8" />
-                  <Tooltip contentStyle={{ backgroundColor: '#0f172a', border: 'none' }} />
+                  <Tooltip 
+                    contentStyle={{ backgroundColor: '#0f172a', border: '1px solid #334155', borderRadius: '8px' }}
+                    itemStyle={{ fontFamily: 'monospace' }}
+                    formatter={(val) => (typeof val === 'number' ? val.toFixed(4) : val)}
+                  />
                   <Legend />
                   <Line type="linear" dataKey="measured_ph" stroke="#8b5cf6" strokeWidth={2} name="Measured pH" dot={false} isAnimationActive={false} />
                   <Line type="linear" dataKey="true_ph" stroke="#22d3ee" strokeDasharray="5 5" strokeWidth={2} name="True pH" dot={false} isAnimationActive={false} />
@@ -285,7 +293,11 @@ export default function ActiveRunScreen({ runConfig, onFinishRun, onCancelRun })
                       <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
                       <XAxis dataKey="time" stroke="#94a3b8" />
                       <YAxis domain={['auto', 'auto']} stroke="#94a3b8" />
-                      <Tooltip contentStyle={{ backgroundColor: '#0f172a', border: 'none' }} />
+                      <Tooltip 
+                        contentStyle={{ backgroundColor: '#0f172a', border: '1px solid #334155', borderRadius: '8px' }}
+                        itemStyle={{ fontFamily: 'monospace' }}
+                        formatter={(val) => (typeof val === 'number' ? val.toFixed(4) : val)}
+                      />
                       <Legend />
                       <Line type="linear" dataKey="p_matrix" stroke="#64748b" strokeWidth={2} name="P_matrix" dot={false} isAnimationActive={false} />
                       <Line type="linear" dataKey="p_sol" stroke="#22c55e" strokeWidth={2} name="P_sol (Product)" dot={false} isAnimationActive={false} />
