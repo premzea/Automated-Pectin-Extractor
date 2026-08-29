@@ -114,7 +114,7 @@ class PectinSimulator:
             }
         }
 
-async def ws_client(device_id="SIM-1"):
+async def ws_client(device_id="SIM-1", time_warp=10.0):
     uri = f"ws://127.0.0.1:5000/ws/arduino/{device_id}"
     sim = PectinSimulator(device_id)
     
@@ -175,9 +175,10 @@ async def ws_client(device_id="SIM-1"):
             MODEL_DT_MINUTES = REAL_TIME_DT_SECONDS / 60.0
             
             # TIME_WARP: how many simulated minutes pass per real second.
-            # 60 = 1 simulated hour per real minute (good for interactive testing).
-            # Set to 1 for true real-time (reactions visible over hours).
-            TIME_WARP = 60.0
+            # 10 = 1 simulated hour per 6 real minutes (default, good for demos).
+            # 60 = 1 simulated hour per 1 real minute (fast UI testing).
+            # 1  = true real-time (90-min experiment takes 90 real minutes).
+            TIME_WARP = time_warp
             
             while True:
                 sim.euler_step(dt=MODEL_DT_MINUTES * TIME_WARP)
@@ -193,5 +194,14 @@ if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser()
     parser.add_argument("--device", default="SIM-1")
+    parser.add_argument(
+        "--time-warp", type=float, default=10.0,
+        help=(
+            "Simulation speed multiplier. "
+            "10 = 1 simulated hour per 6 real minutes (default, good for demos). "
+            "60 = 1 simulated hour per 1 real minute (fast UI testing). "
+            "1 = true real-time (90-min experiment takes 90 real minutes)."
+        )
+    )
     args = parser.parse_args()
-    asyncio.run(ws_client(args.device))
+    asyncio.run(ws_client(args.device, time_warp=args.time_warp))
