@@ -6,6 +6,7 @@ import ActiveRunScreen from './components/ActiveRunScreen';
 import ReviewRunScreen from './components/ReviewRunScreen';
 import PastRunsScreen from './components/PastRunsScreen';
 import SimulationCampaignScreen from './components/SimulationCampaignScreen';
+import PastCampaignsScreen from './components/PastCampaignsScreen';
 
 export default function App() {
   // Navigation State: 'main' | 'new_run_select' | 'run_config' | 'active_run' | 'past_runs' | 'simulation_campaign'
@@ -23,6 +24,9 @@ export default function App() {
   
   // Active Runs from Backend
   const [recentRuns, setRecentRuns] = useState([]);
+
+  // Campaign Review State
+  const [reviewCampaignState, setReviewCampaignState] = useState(null);
 
   React.useEffect(() => {
     const fetchRecentRuns = async () => {
@@ -45,6 +49,7 @@ export default function App() {
 
   // Navigate to a new screen and track navigation history
   const navigateTo = (nextScreen) => {
+    if (nextScreen === 'main') setReviewCampaignState(null);
     setScreenHistory((prev) => [...prev, nextScreen]);
     setCurrentScreen(nextScreen);
   };
@@ -247,7 +252,22 @@ export default function App() {
         )}
         
         {currentScreen === 'simulation_campaign' && (
-          <SimulationCampaignScreen />
+          <SimulationCampaignScreen initialState={reviewCampaignState} />
+        )}
+        
+        {currentScreen === 'past_campaigns' && (
+          <PastCampaignsScreen 
+             onReviewCampaign={async (id) => {
+                try {
+                    const res = await fetch(`http://127.0.0.1:5000/api/campaign/${id}`);
+                    if (res.ok) {
+                        const stateData = await res.json();
+                        setReviewCampaignState(stateData);
+                        navigateTo('simulation_campaign');
+                    }
+                } catch (e) { console.error(e); }
+             }}
+          />
         )}
       </main>
     </div>

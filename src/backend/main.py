@@ -111,6 +111,15 @@ def init_db(is_simulated: bool = False) -> None:
             model_summary TEXT
         )
     """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS campaigns (
+            campaign_id TEXT PRIMARY KEY,
+            timestamp_utc TEXT NOT NULL,
+            model_id TEXT NOT NULL,
+            final_mape REAL,
+            state_json TEXT
+        )
+    """)
     conn.commit()
     conn.close()
 

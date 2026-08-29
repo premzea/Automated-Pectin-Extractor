@@ -13,26 +13,30 @@ const getCachedState = () => {
 
 let _cachedState = getCachedState();
 
-export default function SimulationCampaignScreen() {
-  const [status, setStatus] = useState(_cachedState?.status || null);
-  const [initialStatus, setInitialStatus] = useState(_cachedState?.initialStatus || null);
+export default function SimulationCampaignScreen({ initialState }) {
+  // If initialState is provided, we are in review mode (read-only). Otherwise, active mode.
+  const isReviewMode = !!initialState;
+  
+  const [status, setStatus] = useState(initialState?.status || _cachedState?.status || null);
+  const [initialStatus, setInitialStatus] = useState(initialState?.initialStatus || _cachedState?.initialStatus || null);
   const [loading, setLoading] = useState(false);
-  const [history, setHistory] = useState(_cachedState?.history || []);
-  const [campaignComplete, setCampaignComplete] = useState(_cachedState?.campaignComplete || false);
-  const [analysisStatus, setAnalysisStatus] = useState(_cachedState?.analysisStatus || 'idle');
-  const [analysisData, setAnalysisData] = useState(_cachedState?.analysisData || null);
-  const [models, setModels] = useState(_cachedState?.models || []);
-  const [selectedModel, setSelectedModel] = useState(_cachedState?.selectedModel || "v1.3-full");
-  const [setupLoading, setSetupLoading] = useState(_cachedState?.setupLoading === undefined ? true : _cachedState.setupLoading);
+  const [history, setHistory] = useState(initialState?.history || _cachedState?.history || []);
+  const [campaignComplete, setCampaignComplete] = useState(isReviewMode ? true : (_cachedState?.campaignComplete || false));
+  const [analysisStatus, setAnalysisStatus] = useState(initialState?.analysisStatus || _cachedState?.analysisStatus || 'idle');
+  const [analysisData, setAnalysisData] = useState(initialState?.analysisData || _cachedState?.analysisData || null);
+  const [models, setModels] = useState(initialState?.models || _cachedState?.models || []);
+  const [selectedModel, setSelectedModel] = useState(initialState?.selectedModel || _cachedState?.selectedModel || "v1.3-full");
+  const [setupLoading, setSetupLoading] = useState(isReviewMode ? false : (_cachedState?.setupLoading === undefined ? true : _cachedState.setupLoading));
 
-  // Sync state to cache
+  // Sync state to cache ONLY if not in review mode
   useEffect(() => {
+    if (isReviewMode) return;
     _cachedState = {
       status, initialStatus, history, campaignComplete, 
       analysisStatus, analysisData, models, selectedModel, setupLoading
     };
     sessionStorage.setItem('campaignState', JSON.stringify(_cachedState));
-  }, [status, initialStatus, history, campaignComplete, analysisStatus, analysisData, models, selectedModel, setupLoading]);
+  }, [status, initialStatus, history, campaignComplete, analysisStatus, analysisData, models, selectedModel, setupLoading, isReviewMode]);
 
   useEffect(() => {
     if (models.length > 0) return; // already loaded from cache
@@ -82,27 +86,55 @@ export default function SimulationCampaignScreen() {
       const res = await fetch('http://127.0.0.1:5000/api/campaign/step', { method: 'POST' });
       const data = await res.json();
       
-      if (data.error || data.status.runs_remaining === 0) {
-        setCampaignComplete(true);
-      } else {
+      let isFinished = data.error || data.status.runs_remaining === 0;
+      let newHistory = history;
+
+      if (!data.error) {
         setStatus(data.status);
-        setHistory(prev => [...prev, {
-          run: prev.length + 1,
+        newHistory = [...history, {
+          run: history.length + 1,
           mape: data.status.mape,
           temp: data.experiment.T,
           ph: data.experiment.pH,
           means: data.status.posterior_means,
           stds: data.status.posterior_stds
-        }]);
+        }];
+        setHistory(newHistory);
         
-        // Stop condition if error improved very little
         if (history.length > 0) {
             const lastMape = history[history.length - 1].mape;
             if (lastMape - data.status.mape < 0.5 && data.status.mape < 15) {
-                setCampaignComplete(true);
+                isFinished = true;
             }
         }
       }
+
+      if (isFinished) {
+        setCampaignComplete(true);
+        // Auto-save to DB!
+        const finalState = {
+            status: data.status,
+            initialStatus,
+            history: newHistory,
+            campaignComplete: true,
+            analysisStatus,
+            analysisData,
+            models,
+            selectedModel,
+            setupLoading: false
+        };
+        fetch('http://127.0.0.1:5000/api/campaign/save', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                model_id: selectedModel,
+                final_mape: data.status?.mape || 0,
+                state_json: JSON.stringify(finalState)
+            })
+        }).catch(e => console.error("Auto-save failed", e));
+      }
+      
+      // Stop the rest of the old block from executing
     } catch (e) {
       console.error(e);
     } finally {
@@ -118,6 +150,24 @@ export default function SimulationCampaignScreen() {
       const data = await res.json();
       setAnalysisData(data);
       setAnalysisStatus('complete');
+      
+      // Update DB with the analysis plots!
+      const finalState = {
+            status, initialStatus, history, campaignComplete,
+            analysisStatus: 'complete',
+            analysisData: data,
+            models, selectedModel, setupLoading: false
+      };
+      fetch('http://127.0.0.1:5000/api/campaign/save', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                model_id: selectedModel,
+                final_mape: status?.mape || 0,
+                state_json: JSON.stringify(finalState)
+            })
+      }).catch(e => console.error("Auto-save failed", e));
+
     } catch (e) {
       console.error(e);
       setAnalysisStatus('error');

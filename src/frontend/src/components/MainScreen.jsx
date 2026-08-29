@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Play, Activity, ShieldCheck, Cpu } from 'lucide-react';
+import { Play, Activity, ShieldCheck, Cpu, Database } from 'lucide-react';
 
 import { Trash2, StopCircle } from 'lucide-react';
 
