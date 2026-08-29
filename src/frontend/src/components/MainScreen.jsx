@@ -1,9 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Play, Activity, ShieldCheck, Cpu } from 'lucide-react';
 
 import { Trash2, StopCircle } from 'lucide-react';
 
-export default function MainScreen({ onNavigate, activeRuns = [], onResumeRun, onDeleteRun, onDeactivateRun }) {
+export default function MainScreen({ onNavigate, recentRuns = [], onResumeRun, onReviewRun, onDeleteRun, onDeactivateRun }) {
+  const [runToDelete, setRunToDelete] = useState(null);
+
   return (
     <div className="flex-1 flex flex-col items-center justify-center p-8 relative overflow-hidden">
       {/* Background ambient lighting */}
@@ -22,54 +24,85 @@ export default function MainScreen({ onNavigate, activeRuns = [], onResumeRun, o
           </p>
         </div>
 
-        {/* Primary Action Button ("New Run" ONLY - Past Runs button removed from center per request) */}
-        <div className="flex items-center justify-center pt-4">
+        {/* Primary Action Buttons */}
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4">
           <button
             onClick={() => onNavigate('run_config')}
-            className="group relative px-12 py-5 rounded-2xl bg-gradient-to-r from-orange-500 to-amber-600 hover:from-orange-600 hover:to-amber-700 text-white font-bold text-xl shadow-xl shadow-orange-500/25 border border-orange-400/40 hover:scale-105 active:scale-95 transition-all duration-300 flex items-center gap-4 cursor-pointer"
+            className="group relative px-10 py-4 rounded-2xl bg-gradient-to-r from-orange-500 to-amber-600 hover:from-orange-600 hover:to-amber-700 text-white font-bold text-lg shadow-xl shadow-orange-500/25 border border-orange-400/40 hover:scale-105 active:scale-95 transition-all duration-300 flex items-center gap-4 cursor-pointer"
           >
             <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center group-hover:scale-110 transition-transform">
               <Play className="w-6 h-6 text-white fill-white" />
             </div>
             <span>New Run</span>
           </button>
+          
+          <button
+            onClick={() => onNavigate('simulation_campaign')}
+            className="group relative px-10 py-4 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-lg border border-slate-600 hover:scale-105 active:scale-95 transition-all duration-300 flex items-center gap-4 cursor-pointer"
+          >
+            <div className="w-10 h-10 rounded-xl bg-purple-500/20 text-purple-400 flex items-center justify-center group-hover:scale-110 transition-transform">
+              <Cpu className="w-6 h-6" />
+            </div>
+            <span>Simulate Campaign</span>
+          </button>
         </div>
 
-        {/* Active Runs List */}
-        {activeRuns.length > 0 && (
+        {/* Recent Runs List */}
+        {recentRuns.length > 0 && (
           <div className="text-left w-full max-w-xl mx-auto space-y-3 pt-6">
-            <h3 className="text-slate-300 font-bold text-sm tracking-widest uppercase mb-4 flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-              Active Runs ({activeRuns.length})
+            <h3 className="text-sm font-bold text-slate-400 uppercase tracking-wider pl-1">
+              Recent Runs
             </h3>
-            {activeRuns.map(run => {
+            {recentRuns.map(run => {
               const config = JSON.parse(run.config_json || "{}");
+              const isRunning = run.status === "RUNNING";
               return (
-              <div key={run.run_id} className="glass-card p-4 rounded-xl border border-emerald-500/30 bg-emerald-950/20 flex flex-col gap-3 hover:bg-emerald-900/30 transition-colors">
+              <div key={run.run_id} className="glass-card p-4 rounded-2xl border border-slate-800 bg-slate-900/50 flex flex-col gap-4">
                 <div className="flex items-center justify-between">
-                  <div>
-                    <h4 className="text-emerald-300 font-bold text-lg">{run.run_id}</h4>
-                    <p className="text-slate-400 text-xs mt-1">Device: {run.device_id} &bull; Mode: {run.is_simulated ? "Digital Twin" : "Physical Hardware"}</p>
+                  <div className="flex items-center gap-3">
+                    <div className={`w-2 h-2 rounded-full ${isRunning ? 'bg-emerald-400 animate-pulse shadow-[0_0_8px_rgba(52,211,153,0.5)]' : 'bg-slate-500'}`} />
+                    <span className="font-mono font-bold text-orange-400 text-sm">
+                      {run.run_id}
+                    </span>
+                    <span className="text-xs text-slate-500 font-mono">
+                      {run.device_id}
+                    </span>
+                    <span className="text-xs text-slate-400 bg-slate-800 px-2 py-0.5 rounded-md">
+                      {isRunning ? 'ACTIVE' : 'COMPLETED'}
+                    </span>
+                    {run.is_simulated && (
+                      <span className="text-[10px] text-purple-300 border border-purple-500/30 bg-purple-500/10 px-1.5 py-0.5 rounded">
+                        SIM
+                      </span>
+                    )}
                   </div>
-                  <div className="flex gap-2">
-                    {run.is_simulated ? (
-                      <button onClick={() => onDeleteRun(run)} className="p-2 bg-red-500/10 hover:bg-red-500/20 text-red-400 rounded-lg transition-colors" title="Delete Run (Simulator Only)">
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    ) : (
-                      <button onClick={() => onDeactivateRun(run)} className="p-2 bg-orange-500/10 hover:bg-orange-500/20 text-orange-400 rounded-lg transition-colors" title="Deactivate Run">
+                  <div className="flex items-center gap-2">
+                    <button onClick={() => setRunToDelete(run)} className="p-2 text-slate-500 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors" title="Delete Run">
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                    {isRunning && (
+                      <button onClick={() => onDeactivateRun(run)} className="p-2 bg-orange-500/10 hover:bg-orange-500/20 text-orange-400 rounded-lg transition-colors" title="Stop Run">
                         <StopCircle className="w-4 h-4" />
                       </button>
                     )}
-                    <button 
-                      onClick={() => onResumeRun(run)}
-                      className="px-4 py-2 bg-emerald-500/20 hover:bg-emerald-500/40 text-emerald-300 font-bold rounded-lg text-sm transition-colors"
-                    >
-                      Resume
-                    </button>
+                    {isRunning ? (
+                      <button 
+                        onClick={() => onResumeRun(run)}
+                        className="px-4 py-2 bg-emerald-500/20 hover:bg-emerald-500/40 text-emerald-300 font-bold rounded-lg text-sm transition-colors"
+                      >
+                        Monitor
+                      </button>
+                    ) : (
+                      <button 
+                        onClick={() => onReviewRun(run)}
+                        className="px-4 py-2 bg-slate-700/50 hover:bg-slate-600 text-slate-300 font-bold rounded-lg text-sm transition-colors"
+                      >
+                        Review
+                      </button>
+                    )}
                   </div>
                 </div>
-                <div className="grid grid-cols-4 gap-2 text-xs border-t border-emerald-500/20 pt-3">
+                <div className="grid grid-cols-3 sm:grid-cols-6 gap-3 text-xs border-t border-emerald-500/20 pt-3">
                   <div className="flex flex-col">
                     <span className="text-slate-500">Target Temp</span>
                     <span className="text-slate-300 font-mono">{config.temp || '--'} °C</span>
@@ -85,6 +118,14 @@ export default function MainScreen({ onNavigate, activeRuns = [], onResumeRun, o
                   <div className="flex flex-col">
                     <span className="text-slate-500">Ripeness</span>
                     <span className="text-slate-300 truncate">{config.ripeness || '--'}</span>
+                  </div>
+                  <div className="flex flex-col">
+                    <span className="text-slate-500">Citric Acid</span>
+                    <span className="text-slate-300 font-mono">{config.C_citric || '0.05'} M</span>
+                  </div>
+                  <div className="flex flex-col">
+                    <span className="text-slate-500">Particle Size</span>
+                    <span className="text-slate-300 font-mono">{config.d50_um || '300'} μm</span>
                   </div>
                 </div>
               </div>
@@ -119,6 +160,36 @@ export default function MainScreen({ onNavigate, activeRuns = [], onResumeRun, o
           </div>
         </div>
       </div>
+
+      {/* Delete Run Confirmation Modal */}
+      {runToDelete && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="bg-slate-900 border border-slate-700 rounded-2xl p-6 max-w-sm w-full shadow-2xl relative overflow-hidden">
+            <div className="absolute top-0 left-0 w-full h-1 bg-red-500" />
+            <h3 className="text-lg font-bold text-white mb-2">Delete Run?</h3>
+            <p className="text-slate-400 text-sm mb-6 leading-relaxed">
+              Are you sure you want to permanently delete run <span className="font-mono text-orange-400">{runToDelete.run_id}</span>? All historical telemetry and data will be lost.
+            </p>
+            <div className="flex gap-3">
+              <button 
+                onClick={() => setRunToDelete(null)}
+                className="flex-1 py-2.5 rounded-xl font-bold text-sm bg-slate-800 hover:bg-slate-700 text-white transition-colors"
+              >
+                Cancel
+              </button>
+              <button 
+                onClick={() => {
+                  onDeleteRun(runToDelete);
+                  setRunToDelete(null);
+                }}
+                className="flex-1 py-2.5 rounded-xl font-bold text-sm bg-red-500 hover:bg-red-600 text-white transition-colors shadow-lg shadow-red-500/20"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

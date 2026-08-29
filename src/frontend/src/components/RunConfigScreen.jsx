@@ -16,6 +16,8 @@ export default function RunConfigScreen({ mode, onStartRun }) {
   const [ph, setPh] = useState(2.2);
   const [temp, setTemp] = useState(85);
   const [lsr, setLsr] = useState(15);
+  const [cCitric, setCCitric] = useState(0.05);
+  const [d50Um, setD50Um] = useState(300);
   const [estYield, setEstYield] = useState(11.5);
   const [estQuality, setEstQuality] = useState('High Grade (DE 68%)');
 
@@ -81,6 +83,8 @@ export default function RunConfigScreen({ mode, onStartRun }) {
       ph: Number(ph),
       temp: Number(temp),
       lsr: Number(lsr),
+      C_citric: Number(cCitric),
+      d50_um: Number(d50Um),
       estYield: Number(estYield),
       estQuality: estQuality,
       ripeness: ripeness === 1 ? 'Unripe (Stage 1)' : ripeness === 2 ? 'Slightly Ripe (Stage 2)' : ripeness === 3 ? 'Ripe (Stage 3)' : ripeness === 4 ? 'Very Ripe (Stage 4)' : 'Overripe (Stage 5)',
@@ -235,7 +239,7 @@ export default function RunConfigScreen({ mode, onStartRun }) {
           </div>
 
           {/* Detailed parameter inputs */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-2">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 pt-2">
             
             {/* Time */}
             <div className="bg-slate-900/80 p-4 rounded-xl border border-slate-800">
@@ -291,6 +295,36 @@ export default function RunConfigScreen({ mode, onStartRun }) {
                 disabled={mode === 'optimized'}
                 value={lsr}
                 onChange={(e) => setLsr(e.target.value)}
+                className={`w-full bg-slate-950 border rounded-lg px-3 py-2 text-white font-mono text-sm ${
+                  mode === 'optimized' ? 'border-slate-800 text-slate-400 cursor-not-allowed' : 'border-slate-700 focus:border-orange-500'
+                }`}
+              />
+            </div>
+
+            {/* C_citric */}
+            <div className="bg-slate-900/80 p-4 rounded-xl border border-slate-800">
+              <label className="block text-[11px] font-medium text-slate-400 mb-1">C_citric (M)</label>
+              <input
+                type="number"
+                step="0.01"
+                disabled={mode === 'optimized'}
+                value={cCitric}
+                onChange={(e) => setCCitric(e.target.value)}
+                className={`w-full bg-slate-950 border rounded-lg px-3 py-2 text-white font-mono text-sm ${
+                  mode === 'optimized' ? 'border-slate-800 text-slate-400 cursor-not-allowed' : 'border-slate-700 focus:border-orange-500'
+                }`}
+              />
+            </div>
+
+            {/* d50_um */}
+            <div className="bg-slate-900/80 p-4 rounded-xl border border-slate-800">
+              <label className="block text-[11px] font-medium text-slate-400 mb-1">d50 (μm)</label>
+              <input
+                type="number"
+                step="10"
+                disabled={mode === 'optimized'}
+                value={d50Um}
+                onChange={(e) => setD50Um(e.target.value)}
                 className={`w-full bg-slate-950 border rounded-lg px-3 py-2 text-white font-mono text-sm ${
                   mode === 'optimized' ? 'border-slate-800 text-slate-400 cursor-not-allowed' : 'border-slate-700 focus:border-orange-500'
                 }`}

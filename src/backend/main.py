@@ -33,6 +33,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from scipy.optimize import minimize
+from pectin.simulator.solver import simulate
+from pectin.chemistry.kinetics import KineticParameters
+from pectin.feedstock.properties import ConditionedFeedstock
 
 # ---------------------------------------------------------------------
 # Paths / DB setup
@@ -59,6 +62,9 @@ def init_db(is_simulated: bool = False) -> None:
             device_id TEXT NOT NULL,
             status TEXT NOT NULL,
             config_json TEXT,
+            model_version TEXT,
+            c_citric REAL,
+            d50_um REAL,
             start_time TEXT NOT NULL,
             end_time TEXT
         )
@@ -71,7 +77,8 @@ def init_db(is_simulated: bool = False) -> None:
             timestamp_utc TEXT NOT NULL,
             timestamp_arduino INTEGER,
             reactor_T_C REAL, heater_T_C REAL, cooler_T_C REAL,
-            pH REAL, lux REAL, conductivity REAL
+            pH REAL, lux REAL, conductivity REAL,
+            p_matrix REAL, p_sol REAL, p_low_mw REAL, p_loss REAL
         )
     """)
     conn.execute("""
@@ -325,44 +332,44 @@ app.add_middleware(
 )
 
 
-def calculate_yield(pH: float, T: float, ET: float, LSR: float) -> float:
-    """Response Surface Methodology Yield Formula:
-    Yield(%) = 47.40 - 13.71*(pH) + 7.06*(T) + 3.80*(ET) - 8.66*(T^2)
-               + 6.91*(ET^2) - 3.28*(T*ET) - 2.245*(LSR) + 0.008*(LSR^2)
-               + 0.235*(T*LSR) - 0.0001*(ET*LSR)
-    Automatically converts raw physical inputs (e.g. T=75°C, ET=60m) into RSM coded domain [-1, +1]
-    to yield realistic pectin extraction yields (0% - 30%).
-    Includes try/except block for robustness against edge-case inputs.
-    """
+def calculate_yield(pH: float, T: float, ET: float, LSR: float, C_citric: float = 0.05, d50_um: float = 300.0) -> float:
+    """Uses the canonical mechanistic simulator to predict yield."""
     try:
-        ph_val = float(pH)
-        t_val = float(T)
-        et_val = float(ET)
-        lsr_val = float(LSR)
-
-        # Coded variables for RSM polynomial range (Center points: T=75°C, ET=60min, pH=2.5, LSR=20)
-        x_ph = (ph_val - 2.5) if ph_val > 5.0 else ph_val
-        x_t = (t_val - 75.0) / 15.0 if t_val > 5.0 else t_val
-        x_et = (et_val - 60.0) / 30.0 if et_val > 5.0 else et_val
-        x_lsr = (lsr_val - 20.0) / 10.0 if lsr_val > 5.0 else lsr_val
-
-        yield_pct = (
-            47.40
-            - 13.71 * x_ph
-            + 7.06 * x_t
-            + 3.80 * x_et
-            - 8.66 * (x_t ** 2)
-            + 6.91 * (x_et ** 2)
-            - 3.28 * (x_t * x_et)
-            - 2.245 * x_lsr
-            + 0.008 * (x_lsr ** 2)
-            + 0.235 * (x_t * x_lsr)
-            - 0.0001 * (x_et * x_lsr)
+        # Default kinetic parameters
+        params = KineticParameters(
+            k_ref_ext=1.0, Ea_ext=60000.0, n_ext=0.0, alpha=0.5,
+            k_ref_hyd=2.0, Ea_hyd=85000.0, n_hyd=1.0,
+            k_ref_deg=0.5, Ea_deg=100000.0, n_deg=1.0,
+            k_ref_de=0.1, Ea_de=50000.0, n_de=0.0
         )
-        # Scaled to realistic extraction yield %
-        final_yield = (yield_pct / 47.40) * 12.5
-        return round(max(0.0, min(30.0, float(final_yield))), 2)
-    except (ValueError, TypeError):
+        # Default feedstock properties
+        feedstock = ConditionedFeedstock(
+            dry_matter_mass=1.0,
+            moisture_fraction=0.1,
+            pectin_mass=0.15,
+            GalA_fraction=0.65,
+            DE=0.7,
+            Mw_matrix=200000.0,
+            d50_um=d50_um
+        )
+        
+        # Avoid zero or negative time
+        time_min = max(0.1, float(ET))
+        
+        res = simulate(
+            feedstock=feedstock,
+            temperature_celsius=float(T),
+            pH=float(pH),
+            C_citric=float(C_citric),
+            time_min=time_min,
+            kinetic_params=params
+        )
+        
+        # P_product is absolute recovered mass (kg), divide by pectin_mass to get yield percentage
+        final_yield_pct = (res.P_product / feedstock.pectin_mass) * 100.0
+        return round(max(0.0, min(100.0, final_yield_pct)), 2)
+    except Exception as e:
+        print(f"Prediction error: {e}")
         return 0.0
 
 
@@ -381,9 +388,14 @@ async def get_reactor_data(request: Request):
     T_in = data.get('T', data.get('temp', 70.0))
     ET_in = data.get('ET', data.get('time', 60.0))
     LSR_in = data.get('LSR', data.get('lsr', 20.0))
+    c_citric_in = data.get('C_citric', 0.05)
+    d50_um_in = data.get('d50_um', 300.0)
 
-    # Calculate projected yield using the response surface model
-    predicted_yield = calculate_yield(pH_in, T_in, ET_in, LSR_in)
+    # Calculate projected yield using the canonical mechanistic model (in a thread to prevent blocking the event loop)
+    import asyncio
+    predicted_yield = await asyncio.to_thread(
+        calculate_yield, pH_in, T_in, ET_in, LSR_in, c_citric_in, d50_um_in
+    )
 
     # Generate fake sensor data (fluctuating around live baseline)
     mock_conductivity = round(random.uniform(150.0, 155.0), 2)
@@ -458,12 +470,17 @@ async def handle_arduino_message(data: dict) -> None:
 
     if kind == "telemetry":
         conn = get_db(is_simulated=is_sim)
+        
+        # Extract true latent pools if available
+        true_data = data.get("true", {})
+        
         conn.execute(
             """INSERT INTO readings
-               (run_id, device_id, timestamp_utc, timestamp_arduino, reactor_T_C, heater_T_C, cooler_T_C, pH, lux, conductivity)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+               (run_id, device_id, timestamp_utc, timestamp_arduino, reactor_T_C, heater_T_C, cooler_T_C, pH, lux, conductivity, p_matrix, p_sol, p_low_mw, p_loss)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (data.get("run_id"), data.get("device_id"), ts, data.get("timestamp_arduino"), data.get("reactor_T_C"), data.get("heater_T_C"),
-             data.get("cooler_T_C"), data.get("pH"), data.get("lux"), data.get("conductivity")),
+             data.get("cooler_T_C"), data.get("pH"), data.get("lux"), data.get("conductivity"),
+             true_data.get("p_matrix"), true_data.get("p_sol"), true_data.get("p_low_mw"), true_data.get("p_loss")),
         )
         conn.commit()
         conn.close()
@@ -607,6 +624,75 @@ async def recent_readings(limit: int = 100, is_simulated: bool = False):
 
 
 # ---------------------------------------------------------------------
+# REST endpoints - Pedagogical Simulation Campaign
+# ---------------------------------------------------------------------
+
+try:
+    from pectin.inference.campaign_manager import CampaignManager
+except ImportError:
+    CampaignManager = None
+
+active_campaign = None
+
+class CampaignStartRequest(BaseModel):
+    model_id: str = "v1.3-full"
+
+@app.get("/api/campaign/models")
+async def get_models():
+    try:
+        from pectin.inference.model_registry import MODELS
+        return [{"id": m.id, "name": m.name, "description": m.description, "params": m.param_names} for m in MODELS.values()]
+    except Exception as e:
+        raise HTTPException(500, f"Failed to load models: {str(e)}")
+
+@app.post("/api/campaign/start")
+async def start_campaign(req: CampaignStartRequest = None):
+    global active_campaign
+    if not CampaignManager:
+        raise HTTPException(500, "CampaignManager not available")
+    
+    model_id = req.model_id if req else "v1.3-full"
+    active_campaign = CampaignManager(model_id=model_id)
+    return active_campaign.get_status()
+
+
+@app.post("/api/campaign/step")
+async def step_campaign():
+    global active_campaign
+    if not active_campaign:
+        raise HTTPException(400, "No active campaign. Call /api/campaign/start first.")
+    result = active_campaign.step()
+    if "error" in result:
+        return result
+    return result
+
+@app.post("/api/campaign/analyze")
+async def analyze_campaign():
+    global active_campaign
+    if not active_campaign:
+        raise HTTPException(400, "No active campaign.")
+    try:
+        fig, top_pairs = active_campaign.analyze_identifiability()
+        
+        # Web formatting logic moved to client app!
+        import io
+        import base64
+        import matplotlib.pyplot as plt
+        
+        buf = io.BytesIO()
+        fig.savefig(buf, format='png', dpi=100)
+        buf.seek(0)
+        img_b64 = base64.b64encode(buf.read()).decode('utf-8')
+        plt.close(fig)
+        
+        return {
+            "image_b64": img_b64,
+            "top_pairs": top_pairs
+        }
+    except Exception as e:
+        raise HTTPException(500, f"Analysis failed: {str(e)}")
+
+# ---------------------------------------------------------------------
 # Serve the frontend SPA
 # ---------------------------------------------------------------------
 
@@ -653,9 +739,13 @@ class StartRunRequest(BaseModel):
 async def start_run(req: StartRunRequest):
     conn = get_db(is_simulated=req.is_simulated)
     # create run
+    c_citric = float(req.config.get("C_citric", 0.05))
+    d50_um = float(req.config.get("d50_um", 300.0))
+    model_version = "v1.3_canonical"
+
     conn.execute(
-        "INSERT INTO runs (run_id, device_id, status, config_json, start_time) VALUES (?, ?, ?, ?, ?)",
-        (req.run_id, req.device_id, "RUNNING", json.dumps(req.config), datetime.now(timezone.utc).isoformat())
+        "INSERT INTO runs (run_id, device_id, status, config_json, model_version, c_citric, d50_um, start_time) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        (req.run_id, req.device_id, "RUNNING", json.dumps(req.config), model_version, c_citric, d50_um, datetime.now(timezone.utc).isoformat())
     )
     conn.commit()
     conn.close()
@@ -715,6 +805,28 @@ async def get_active_runs():
             d["is_simulated"] = is_sim
             active.append(d)
     return active
+
+@app.get("/api/runs/recent")
+async def get_recent_runs(limit: int = 5):
+    recent = []
+    for is_sim in [False, True]:
+        conn = get_db(is_simulated=is_sim)
+        rows = conn.execute("SELECT * FROM runs ORDER BY start_time DESC LIMIT ?", (limit,)).fetchall()
+        conn.close()
+        for r in rows:
+            d = dict(r)
+            d["is_simulated"] = is_sim
+            recent.append(d)
+    # Sort combined results by start_time descending
+    recent.sort(key=lambda x: x.get("start_time", ""), reverse=True)
+    return recent[:limit]
+
+@app.get("/api/runs/{run_id}/readings")
+async def get_run_readings(run_id: str, is_simulated: bool = False):
+    conn = get_db(is_simulated=is_simulated)
+    rows = conn.execute("SELECT * FROM readings WHERE run_id = ? ORDER BY timestamp_utc ASC", (run_id,)).fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
 
 
 class AliquotRequest(BaseModel):

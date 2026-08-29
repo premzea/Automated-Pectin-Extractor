@@ -4,13 +4,8 @@ import json
 import time
 import math
 import random
+from pectin.chemistry.kinetics import calculate_rate_constants, KineticParameters
 
-A_ext = 1e8
-Ea_ext = 60000
-A_hyd = 5e11
-Ea_hyd = 85000
-A_deg = 1e13
-Ea_deg = 100000
 R = 8.314
 
 class PectinSimulator:
@@ -34,6 +29,15 @@ class PectinSimulator:
         self.bias_ph = 0.0
         self.is_running = False
         
+        self.c_citric = 0.05
+        self.d50_um = 300.0
+        self.kinetic_params = KineticParameters(
+            k_ref_ext=1.0, Ea_ext=60000.0, n_ext=0.0, alpha=0.5,
+            k_ref_hyd=2.0, Ea_hyd=85000.0, n_hyd=1.0,
+            k_ref_deg=0.5, Ea_deg=100000.0, n_deg=1.0,
+            k_ref_de=0.1, Ea_de=50000.0, n_de=0.0
+        )
+        
     def euler_step(self, dt=0.1):
         if not self.is_running:
             self.heater_q = 0.0
@@ -54,10 +58,17 @@ class PectinSimulator:
         T_k = self.t_c + 273.15
         
         try:
-            k_ext = A_ext * math.exp(-Ea_ext / (R * T_k))
-            k_hyd = A_hyd * (10**(-self.ph)) * math.exp(-Ea_hyd / (R * T_k))
-            k_deg = A_deg * (10**(-self.ph)) * math.exp(-Ea_deg / (R * T_k))
-        except OverflowError:
+            rates = calculate_rate_constants(
+                T_kelvin=T_k, 
+                pH=self.ph, 
+                C_citric=self.c_citric, 
+                d50_um=self.d50_um, 
+                params=self.kinetic_params
+            )
+            k_ext = rates.k_ext
+            k_hyd = rates.k_hyd
+            k_deg = rates.k_deg
+        except Exception:
             k_ext = k_hyd = k_deg = 0
 
         dp_matrix = -k_ext * self.p_matrix
@@ -89,7 +100,9 @@ class PectinSimulator:
                 "temperature": self.t_c,
                 "pH": self.ph,
                 "p_matrix": self.p_matrix,
-                "p_sol": self.p_sol
+                "p_sol": self.p_sol,
+                "p_low_mw": self.p_low_mw,
+                "p_loss": self.p_loss
             }
         }
 
@@ -127,7 +140,10 @@ async def ws_client(device_id="SIM-1"):
                             print(f"[MOCK] Received START_RUN: {data}")
                             sim.run_id = data.get("run_id")
                             sim.is_running = True
-                            sim.target_temp = float(data.get("config", {}).get("temp", 85.0))
+                            config = data.get("config", {})
+                            sim.target_temp = float(config.get("temp", 85.0))
+                            sim.c_citric = float(config.get("C_citric", 0.05))
+                            sim.d50_um = float(config.get("d50_um", 300.0))
                         elif cmd == "STOP":
                             sim.is_running = False
                             sim.heater_q = 0.0
@@ -144,11 +160,20 @@ async def ws_client(device_id="SIM-1"):
             
             asyncio.create_task(receive_loop())
             
+            # Loop runs every 0.1 real seconds. 
+            # We want to simulate in real-time, but the model ODEs expect dt in minutes!
+            # So 0.1 seconds = 0.1 / 60 minutes.
+            REAL_TIME_DT_SECONDS = 0.1
+            MODEL_DT_MINUTES = REAL_TIME_DT_SECONDS / 60.0
+            
+            # (Optional) If you want it to run faster than real time, increase this multiplier
+            TIME_WARP = 1.0 
+            
             while True:
-                sim.euler_step(dt=0.1)
+                sim.euler_step(dt=MODEL_DT_MINUTES * TIME_WARP)
                 telem = sim.get_telemetry()
                 await websocket.send(json.dumps(telem))
-                await asyncio.sleep(0.1)
+                await asyncio.sleep(REAL_TIME_DT_SECONDS)
                 
         except websockets.ConnectionClosed:
             print("WS disconnected, reconnecting...")

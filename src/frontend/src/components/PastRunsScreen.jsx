@@ -309,21 +309,25 @@ export default function PastRunsScreen({ pastRuns, onUpdatePastRun }) {
                       <th className="py-2 px-3">Temp</th>
                       <th className="py-2 px-3">LSR</th>
                       <th className="py-2 px-3">Ripeness</th>
+                      <th className="py-2 px-3">Citric Acid</th>
+                      <th className="py-2 px-3">Particle Size</th>
                       <th className="py-2 px-3 text-purple-300">Estimated Pectin Yield</th>
                       <th className="py-2 px-3 rounded-r-lg text-purple-300">Estimated Quality</th>
                     </tr>
                   </thead>
                   <tbody>
                     <tr className="text-white">
-                      <td className="py-2 px-3 font-bold text-orange-300 bg-orange-500/5">{selectedRun.estimated.peelMass} g</td>
-                      <td className="py-2 px-3">{selectedRun.estimated.time} min</td>
-                      <td className="py-2 px-3 text-purple-300 font-bold">{selectedRun.estimated.peakYieldTime || Math.round(selectedRun.estimated.time * 0.85)} min</td>
-                      <td className="py-2 px-3">{selectedRun.estimated.ph}</td>
-                      <td className="py-2 px-3">{selectedRun.estimated.temp} °C</td>
-                      <td className="py-2 px-3">1:{selectedRun.estimated.lsr || selectedRun.estimated.ratio}</td>
-                      <td className="py-2 px-3">{selectedRun.estimated.ripeness}</td>
-                      <td className="py-2 px-3 text-purple-300 font-bold">{selectedRun.estimated.estYield || 11.5}%</td>
-                      <td className="py-2 px-3 text-purple-300">{selectedRun.estimated.estQuality || 'High Grade (DE > 65%)'}</td>
+                      <td className="py-3 px-3 text-white">{selectedRun.estimated?.peelMass || '--'} g</td>
+                      <td className="py-3 px-3 text-slate-300">{selectedRun.estimated?.time || '--'} min</td>
+                      <td className="py-3 px-3 text-purple-200 font-bold">{selectedRun.estimated?.peakTime || '--'} min</td>
+                      <td className="py-3 px-3 text-slate-300">{selectedRun.estimated?.ph || '--'}</td>
+                      <td className="py-3 px-3 text-slate-300">{selectedRun.estimated?.temp || '--'} °C</td>
+                      <td className="py-3 px-3 text-slate-300">{selectedRun.estimated?.lsr || '--'} L/kg</td>
+                      <td className="py-3 px-3 text-slate-300">{selectedRun.estimated?.ripeness || '--'}</td>
+                      <td className="py-3 px-3 text-slate-300">{selectedRun.estimated?.C_citric || '0.05'} M</td>
+                      <td className="py-3 px-3 text-slate-300">{selectedRun.estimated?.d50_um || '300'} μm</td>
+                      <td className="py-3 px-3 text-purple-200 font-bold">{selectedRun.estimated?.pectinYield || '--'}%</td>
+                      <td className="py-3 px-3 text-purple-300">{selectedRun.estimated.estQuality || 'High Grade (DE > 65%)'}</td>
                     </tr>
                   </tbody>
                 </table>

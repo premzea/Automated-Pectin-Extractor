@@ -3,10 +3,12 @@ import Header from './components/Header';
 import MainScreen from './components/MainScreen';
 import RunConfigScreen from './components/RunConfigScreen';
 import ActiveRunScreen from './components/ActiveRunScreen';
+import ReviewRunScreen from './components/ReviewRunScreen';
 import PastRunsScreen from './components/PastRunsScreen';
+import SimulationCampaignScreen from './components/SimulationCampaignScreen';
 
 export default function App() {
-  // Navigation State: 'main' | 'new_run_select' | 'run_config' | 'active_run' | 'past_runs'
+  // Navigation State: 'main' | 'new_run_select' | 'run_config' | 'active_run' | 'past_runs' | 'simulation_campaign'
   const [currentScreen, setCurrentScreen] = useState('main');
   const [screenHistory, setScreenHistory] = useState(['main']);
 
@@ -20,23 +22,23 @@ export default function App() {
   const [pastRuns, setPastRuns] = useState([]);
   
   // Active Runs from Backend
-  const [activeRuns, setActiveRuns] = useState([]);
+  const [recentRuns, setRecentRuns] = useState([]);
 
   React.useEffect(() => {
-    const fetchActiveRuns = async () => {
+    const fetchRecentRuns = async () => {
       try {
-        const res = await fetch("http://127.0.0.1:5000/api/runs/active");
+        const res = await fetch("http://127.0.0.1:5000/api/runs/recent");
         if (res.ok) {
           const runs = await res.json();
-          setActiveRuns(runs);
+          setRecentRuns(runs);
         }
       } catch (e) {
-        console.error("Failed to fetch active runs", e);
+        console.error("Failed to fetch recent runs", e);
       }
     };
-    fetchActiveRuns();
+    fetchRecentRuns();
     // Poll every 5s on main screen
-    const interval = setInterval(fetchActiveRuns, 5000);
+    const interval = setInterval(fetchRecentRuns, 5000);
     return () => clearInterval(interval);
   }, []);
 
@@ -99,6 +101,9 @@ export default function App() {
         await fetch(`http://127.0.0.1:5000/api/runs/${activeRunConfig.runName}/stop?is_simulated=${activeRunConfig.isSimulated}&device_id=${activeRunConfig.deviceId}`, {
           method: "POST"
         });
+        
+        // Immediately remove from recentRuns list so it doesn't linger until next poll
+        setRecentRuns(prev => prev.filter(r => r.run_id !== activeRunConfig.runName));
       } catch (e) {
         console.error(e);
       }
@@ -138,10 +143,10 @@ export default function App() {
   const handleDeactivateRun = async (run) => {
     try {
       await fetch(`http://127.0.0.1:5000/api/runs/${run.run_id}/stop?is_simulated=${run.is_simulated}&device_id=${run.device_id}`, { method: "POST" });
-      const res = await fetch("http://127.0.0.1:5000/api/runs/active");
+      const res = await fetch("http://127.0.0.1:5000/api/runs/recent");
       if (res.ok) {
           const runs = await res.json();
-          setActiveRuns(runs);
+          setRecentRuns(runs);
       }
     } catch (e) {
       console.error(e);
@@ -151,10 +156,10 @@ export default function App() {
   const handleDeleteRun = async (run) => {
     try {
       await fetch(`http://127.0.0.1:5000/api/runs/${run.run_id}/delete?is_simulated=${run.is_simulated}&device_id=${run.device_id}`, { method: "POST" });
-      const res = await fetch("http://127.0.0.1:5000/api/runs/active");
+      const res = await fetch("http://127.0.0.1:5000/api/runs/recent");
       if (res.ok) {
           const runs = await res.json();
-          setActiveRuns(runs);
+          setRecentRuns(runs);
       }
     } catch (e) {
       console.error(e);
@@ -179,16 +184,31 @@ export default function App() {
       {/* Screen Views Controller */}
       <main className="flex-1 flex flex-col justify-center">
         {currentScreen === 'main' && (
-          <MainScreen onNavigate={navigateTo} activeRuns={activeRuns} onDeactivateRun={handleDeactivateRun} onDeleteRun={handleDeleteRun} onResumeRun={(run) => {
-            setActiveRunConfig({
-              ...JSON.parse(run.config_json || "{}"),
-              runName: run.run_id,
-              isSimulated: run.is_simulated,
-              deviceId: run.device_id,
-              startTime: run.start_time
-            });
-            navigateTo('active_run');
-          }} />
+          <MainScreen 
+            onNavigate={navigateTo} 
+            recentRuns={recentRuns} 
+            onDeactivateRun={handleDeactivateRun} 
+            onDeleteRun={handleDeleteRun} 
+            onResumeRun={(run) => {
+              setActiveRunConfig({
+                ...JSON.parse(run.config_json || "{}"),
+                runName: run.run_id,
+                isSimulated: run.is_simulated,
+                deviceId: run.device_id,
+                startTime: run.start_time
+              });
+              navigateTo('active_run');
+            }}
+            onReviewRun={(run) => {
+              setActiveRunConfig({
+                ...JSON.parse(run.config_json || "{}"),
+                runName: run.run_id,
+                isSimulated: run.is_simulated,
+                deviceId: run.device_id,
+                startTime: run.start_time
+              });
+              navigateTo('review_run');
+            }} />
         )}
 
         {currentScreen === 'run_config' && (
@@ -209,11 +229,25 @@ export default function App() {
           />
         )}
 
+        {currentScreen === 'review_run' && activeRunConfig && (
+          <ReviewRunScreen
+            runConfig={activeRunConfig}
+            onBack={() => {
+              setScreenHistory(['main']);
+              setCurrentScreen('main');
+            }}
+          />
+        )}
+
         {currentScreen === 'past_runs' && (
           <PastRunsScreen
             pastRuns={pastRuns}
             onUpdatePastRun={handleUpdatePastRun}
           />
+        )}
+        
+        {currentScreen === 'simulation_campaign' && (
+          <SimulationCampaignScreen />
         )}
       </main>
     </div>

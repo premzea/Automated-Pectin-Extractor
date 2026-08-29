@@ -34,8 +34,6 @@ export default function ActiveRunScreen({ runConfig, onFinishRun, onCancelRun })
 
   const [showPhRemovalModal, setShowPhRemovalModal] = useState(false);
   const [phRemovedConfirmed, setPhRemovedConfirmed] = useState(false);
-  const [isStoppingRun, setIsStoppingRun] = useState(false);
-  const [stopCountdown, setStopCountdown] = useState(120);
 
   const formatTime = (totalSecs) => {
     const hrs = Math.floor(totalSecs / 3600);
@@ -79,10 +77,9 @@ export default function ActiveRunScreen({ runConfig, onFinishRun, onCancelRun })
 
   // Timer
   useEffect(() => {
-    if (isStoppingRun) return;
     const timerInterval = setInterval(() => setElapsedSeconds(prev => prev + 1), 1000);
     return () => clearInterval(timerInterval);
-  }, [isStoppingRun]);
+  }, []);
 
   // WebSocket Connection & Throttling
   useEffect(() => {
@@ -101,7 +98,11 @@ export default function ActiveRunScreen({ runConfig, onFinishRun, onCancelRun })
               measured_temp: data.reactor_T_C,
               measured_ph: data.pH,
               true_temp: data.true?.temperature,
-              true_ph: data.true?.pH
+              true_ph: data.true?.pH,
+              p_matrix: data.true?.p_matrix,
+              p_sol: data.true?.p_sol,
+              p_low_mw: data.true?.p_low_mw,
+              p_loss: data.true?.p_loss
             };
             dataBufferRef.current.push(pt);
             totalPointsRef.current += 1;
@@ -136,17 +137,6 @@ export default function ActiveRunScreen({ runConfig, onFinishRun, onCancelRun })
     }
   }, [isBackendConnected]);
 
-  // Stop Run Countdown
-  useEffect(() => {
-    if (!isStoppingRun) return;
-    if (stopCountdown <= 0) {
-      onFinishRun();
-      return;
-    }
-    const countdownInterval = setInterval(() => setStopCountdown(prev => prev - 1), 1000);
-    return () => clearInterval(countdownInterval);
-  }, [isStoppingRun, stopCountdown, onFinishRun]);
-
   return (
     <div className="flex-1 max-w-7xl w-full mx-auto p-6 space-y-6 flex flex-col relative">
       <div className="glass-card p-4 rounded-2xl border border-slate-800 flex items-center justify-between shadow-lg">
@@ -167,7 +157,7 @@ export default function ActiveRunScreen({ runConfig, onFinishRun, onCancelRun })
           <button onClick={handleTakeAliquot} className="px-5 py-2.5 rounded-xl bg-blue-500 hover:bg-blue-600 text-white font-bold text-xs shadow-lg shadow-blue-500/20">
             Take Aliquot (OED)
           </button>
-          <button onClick={() => setIsStoppingRun(true)} className="px-5 py-2.5 rounded-xl bg-red-500 hover:bg-red-600 text-white font-bold text-xs shadow-lg shadow-red-500/20">
+          <button onClick={onFinishRun} className="px-5 py-2.5 rounded-xl bg-red-500 hover:bg-red-600 text-white font-bold text-xs shadow-lg shadow-red-500/20">
             Stop Run
           </button>
         </div>
@@ -183,6 +173,11 @@ export default function ActiveRunScreen({ runConfig, onFinishRun, onCancelRun })
               <span className="text-xs text-slate-400 ml-auto">{isBackendConnected ? "WS: Connected" : "WS: Disconnected"}</span>
             </div>
             
+            <div className="flex items-center gap-2 mt-4">
+              <span className="text-xs font-mono text-slate-400 uppercase tracking-wider">Observable Variables (Sensors)</span>
+              <div className="h-px bg-slate-800 flex-1"></div>
+            </div>
+
             <div className="h-64 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={chartData}>
@@ -209,6 +204,31 @@ export default function ActiveRunScreen({ runConfig, onFinishRun, onCancelRun })
                 </LineChart>
               </ResponsiveContainer>
             </div>
+            
+            {runConfig.isSimulated && (
+              <>
+                <div className="flex items-center gap-2 mt-8">
+                  <span className="text-xs font-mono text-blue-400 uppercase tracking-wider">Latent Variables (Mechanistic Model)</span>
+                  <div className="h-px bg-slate-800 flex-1"></div>
+                </div>
+                
+                <div className="h-64 w-full mt-4">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <LineChart data={chartData}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
+                      <XAxis dataKey="time" stroke="#94a3b8" />
+                      <YAxis domain={['auto', 'auto']} stroke="#94a3b8" />
+                      <Tooltip contentStyle={{ backgroundColor: '#0f172a', border: 'none' }} />
+                      <Legend />
+                      <Line type="monotone" dataKey="p_matrix" stroke="#64748b" strokeWidth={2} name="P_matrix" dot={false} />
+                      <Line type="monotone" dataKey="p_sol" stroke="#22c55e" strokeWidth={2} name="P_sol (Product)" dot={false} />
+                      <Line type="monotone" dataKey="p_low_mw" stroke="#eab308" strokeWidth={2} name="P_lowMW (Degraded)" dot={false} />
+                      <Line type="monotone" dataKey="p_loss" stroke="#ef4444" strokeWidth={2} name="P_loss" dot={false} />
+                    </LineChart>
+                  </ResponsiveContainer>
+                </div>
+              </>
+            )}
           </div>
 
           <div className="glass-card p-6 rounded-2xl border border-slate-800">
