@@ -13,14 +13,14 @@ class PectinSimulator:
         self.device_id = device_id
         self.run_id = None
         self.t_c = 25.0
-        self.ph = 4.0
+        self.ph = 2.0                 # Realistic acid-hydrolysis pH
         self.p_matrix = 1.0
         self.p_sol = 0.0
         self.p_low_mw = 0.0
         self.p_loss = 0.0
         self.heater_q = 0.0
         self.k_thermal = 0.05
-        self.target_temp = 85.0
+        self.target_temp = 80.0       # T_ref in the Arrhenius formulation (80°C)
         self.t_amb = 25.0
         self.heat_capacity = 1000.0
         self.noise_t = 0.1
@@ -31,11 +31,19 @@ class PectinSimulator:
         
         self.c_citric = 0.05
         self.d50_um = 300.0
+        # Literature-grounded kinetic parameters (same as CampaignManager hidden truth).
+        # Sources:
+        #   k_ref_ext / Ea_ext : Kliemann et al. (2009) - Kinetics of pectin extraction
+        #   k_ref_hyd / Ea_hyd : Diaz et al. (2007) - Hydrolysis kinetics
+        #   k_ref_deg / Ea_deg : Diaz et al. (2007) - Depolymerisation kinetics
+        #   k_ref_de  / Ea_de  : estimated de-esterification rate, similar to deg
+        # All k_ref are at T_ref = 80°C (353.15 K), pH_ref = 2.0, d50_ref = 300 µm.
         self.kinetic_params = KineticParameters(
-            k_ref_ext=1.0, Ea_ext=60000.0, n_ext=0.0, alpha=0.5,
-            k_ref_hyd=2.0, Ea_hyd=85000.0, n_hyd=1.0,
-            k_ref_deg=0.5, Ea_deg=100000.0, n_deg=1.0,
-            k_ref_de=0.1, Ea_de=50000.0, n_de=0.0
+            k_ref_ext=0.05, Ea_ext=35000.0, n_ext=1.0, alpha=1.0,
+            k_ref_hyd=0.03, Ea_hyd=40000.0, n_hyd=1.0,
+            k_ref_deg=0.01, Ea_deg=50000.0, n_deg=1.0,
+            k_ref_de=0.02,  Ea_de=45000.0,  n_de=1.0,
+            gamma_citric=0.0, beta_mw=1.0
         )
         
     def euler_step(self, dt=0.1):
