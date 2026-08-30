@@ -99,7 +99,7 @@ class PectinSimulator:
         return {
             "kind": "telemetry",
             "device_id": self.device_id,
-            "run_id": self.run_id,
+            "run_id": self.run_id if self.is_running else None,
             "is_simulated": True,
             "timestamp_arduino": int(self.sim_time_min * 60 * 1000),
             "sim_time_min": self.sim_time_min,
@@ -166,6 +166,7 @@ async def ws_client(device_id="SIM-1", time_warp=10.0):
                             sim.d50_um = float(config.get("d50_um", 300.0))
                         elif cmd == "STOP":
                             sim.is_running = False
+                            sim.run_id = None
                             sim.heater_q = 0.0
                         elif cmd == "SET_TEMPERATURE":
                             target = data.get("value", 25.0)

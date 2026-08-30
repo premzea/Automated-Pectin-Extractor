@@ -478,21 +478,20 @@ async def handle_arduino_message(data: dict) -> None:
     is_sim = data.get("is_simulated", False)
 
     if kind == "telemetry":
-        conn = get_db(is_simulated=is_sim)
-        
-        # Extract true latent pools if available
-        true_data = data.get("true", {})
-        
-        conn.execute(
-            """INSERT INTO readings
-               (run_id, device_id, timestamp_utc, timestamp_arduino, reactor_T_C, heater_T_C, cooler_T_C, pH, lux, conductivity, p_matrix, p_sol, p_low_mw, p_loss)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-            (data.get("run_id"), data.get("device_id"), ts, data.get("timestamp_arduino"), data.get("reactor_T_C"), data.get("heater_T_C"),
-             data.get("cooler_T_C"), data.get("pH"), data.get("lux"), data.get("conductivity"),
-             true_data.get("p_matrix"), true_data.get("p_sol"), true_data.get("p_low_mw"), true_data.get("p_loss")),
-        )
-        conn.commit()
-        conn.close()
+        run_id = data.get("run_id")
+        if run_id:
+            conn = get_db(is_simulated=is_sim)
+            true_data = data.get("true", {})
+            conn.execute(
+                """INSERT INTO readings
+                   (run_id, device_id, timestamp_utc, timestamp_arduino, reactor_T_C, heater_T_C, cooler_T_C, pH, lux, conductivity, p_matrix, p_sol, p_low_mw, p_loss)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (run_id, data.get("device_id"), ts, data.get("timestamp_arduino"), data.get("reactor_T_C"), data.get("heater_T_C"),
+                 data.get("cooler_T_C"), data.get("pH"), data.get("lux"), data.get("conductivity"),
+                 true_data.get("p_matrix"), true_data.get("p_sol"), true_data.get("p_low_mw"), true_data.get("p_loss")),
+            )
+            conn.commit()
+            conn.close()
         await manager.broadcast_to_frontend({"kind": "telemetry", **data})
 
     elif kind == "status":
@@ -972,8 +971,21 @@ async def get_recent_runs(limit: int = 100):
 @app.get("/api/runs/{run_id}/readings")
 async def get_run_readings(run_id: str, is_simulated: bool = False, max_points: int = 250):
     conn = get_db(is_simulated=is_simulated)
-    rows = conn.execute("SELECT * FROM readings WHERE run_id = ? ORDER BY timestamp_utc ASC", (run_id,)).fetchall()
+    rows = conn.execute("SELECT * FROM readings WHERE run_id = ? ORDER BY id ASC", (run_id,)).fetchall()
     conn.close()
+
+    # Filter out consecutive duplicate timestamps (e.g. from standby state)
+    clean_rows = []
+    last_arduino_ts = None
+    for r in rows:
+        ard_ts = r["timestamp_arduino"]
+        if ard_ts is not None:
+            if ard_ts == last_arduino_ts and len(clean_rows) > 0:
+                continue
+            last_arduino_ts = ard_ts
+        clean_rows.append(r)
+
+    rows = clean_rows
     total = len(rows)
     if max_points and total > max_points:
         step = max(1, total // max_points)

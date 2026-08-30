@@ -129,8 +129,10 @@ export default function ReviewRunScreen({ runConfig, onBack }) {
                   <CartesianGrid strokeDasharray="3 3" stroke="#334155" opacity={0.5} />
                   <XAxis 
                     dataKey="time" 
+                    type="number"
+                    domain={[0, 'dataMax']}
                     stroke="#94a3b8" 
-                    tickFormatter={(val) => val.toFixed(1)}
+                    tickFormatter={(val) => (typeof val === 'number' ? val.toFixed(1) : val)}
                     label={{ value: 'Time (min)', position: 'insideBottomRight', fill: '#94a3b8', fontSize: 12 }} 
                   />
                   <YAxis yAxisId="left" stroke="#34d399" domain={[0, 100]} />
@@ -164,8 +166,10 @@ export default function ReviewRunScreen({ runConfig, onBack }) {
                     <CartesianGrid strokeDasharray="3 3" stroke="#334155" opacity={0.5} />
                     <XAxis 
                       dataKey="time" 
+                      type="number"
+                      domain={[0, 'dataMax']}
                       stroke="#94a3b8"
-                      tickFormatter={(val) => val.toFixed(1)}
+                      tickFormatter={(val) => (typeof val === 'number' ? val.toFixed(1) : val)}
                     />
                     <YAxis stroke="#94a3b8" domain={[0, 1.1]} />
                     <Tooltip 
