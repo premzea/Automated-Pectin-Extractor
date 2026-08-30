@@ -814,21 +814,21 @@ export default function SimulationCampaignScreen({ initialState, onLaunchOptimiz
                     value={optimizationObjective}
                     onChange={(e) => handleOptimizeRecipe(true, e.target.value, optimizationRoute)}
                   >
-                    <option value="yield">Max Yield</option>
-                    <option value="contribution">Max Economics</option>
+                    <option value="yield">Max Soluble Yield</option>
+                    <option value="contribution">Max Economic Contribution</option>
                   </select>
                 </div>
                 {optimizationObjective === "contribution" && (
                   <div className="flex items-center gap-1.5 animate-in fade-in duration-200">
-                    <span className="text-xs text-slate-400">Route:</span>
+                    <span className="text-xs text-slate-400">Downstream Train:</span>
                     <select
                       className="bg-slate-800 text-xs border border-slate-700 rounded px-2 py-1 outline-none text-cyan-400 font-medium"
                       value={optimizationRoute}
                       onChange={(e) => handleOptimizeRecipe(true, optimizationObjective, e.target.value)}
                     >
-                      <option value="hybrid">Route 2 (UF/DF + Ethanol)</option>
-                      <option value="direct_drying">Route 1 (Direct Drying)</option>
-                      <option value="conventional">Route 3 (Conventional)</option>
+                      <option value="hybrid">Hybrid Membrane–Solvent (UF/DF + 1:1 EtOH)</option>
+                      <option value="direct_drying">Zero-Solvent Direct Spray Drying</option>
+                      <option value="conventional">Conventional Evaporative (2:1 EtOH)</option>
                     </select>
                   </div>
                 )}

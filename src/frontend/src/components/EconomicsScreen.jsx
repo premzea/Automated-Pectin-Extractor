@@ -20,29 +20,31 @@ const DEFAULT_COSTS = {
   purification_usd_per_kg_pectin: 2.00,
 };
 
-const ROUTES = [
+const FLOWSHEETS = [
   { 
     id: 'hybrid', 
-    name: 'Route 2: Hybrid (UF/DF + Ethanol)', 
-    shortName: 'Route 2 (Hybrid)',
+    name: 'Hybrid Membrane–Solvent Precipitation Train', 
+    shortName: 'Hybrid (UF/DF + 1:1 EtOH)',
     tag: 'Recommended Commercial', 
-    desc: '10x ultrafiltration volume reduction followed by 1:1 ethanol precipitation. Drastically cuts solvent consumption.' 
+    desc: 'Microfiltration clarification followed by 10× UF/DF volume reduction and 1:1 ethanol precipitation. Drastically minimizes distillation footprint.' 
   },
   { 
     id: 'direct_drying', 
-    name: 'Route 1: Direct Drying (Membrane Only)', 
-    shortName: 'Route 1 (Zero Solvent)',
+    name: 'Zero-Solvent Direct Spray Drying Train', 
+    shortName: 'Zero-Solvent Direct Drying',
     tag: 'Zero Solvent / Lowest OPEX', 
-    desc: 'Aggressive UF/DF concentration directly to thermal spray drying. Completely eliminates ethanol loop.' 
+    desc: 'Ultrafiltration & diafiltration purification directly followed by thermal spray drying. Completely eliminates flammable solvent infrastructure.' 
   },
   { 
     id: 'conventional', 
-    name: 'Route 3: Conventional Benchmark', 
-    shortName: 'Route 3 (Conventional)',
-    tag: 'Standard Benchmark / High OPEX', 
-    desc: '80% thermal water evaporation followed by 2:1 bulk ethanol precipitation. High distillation energy loss.' 
+    name: 'Conventional Evaporative–Precipitation Train', 
+    shortName: 'Conventional (2:1 EtOH)',
+    tag: 'Industrial Benchmark / High OPEX', 
+    desc: '80% thermal water evaporation followed by 2:1 bulk ethanol precipitation. High energy and distillation recovery load.' 
   },
 ];
+
+const ROUTES = FLOWSHEETS; // Alias for backward compatibility
 
 export default function EconomicsScreen() {
   const [costs, setCosts] = useState(DEFAULT_COSTS);
@@ -195,24 +197,24 @@ export default function EconomicsScreen() {
         </div>
       </div>
 
-      {/* Downstream Separation Process Selection (Positioned directly above the cost metrics it impacts) */}
+      {/* Downstream Process Train Selection (Positioned directly above the cost metrics it impacts) */}
       <div className="glass-card p-6 rounded-2xl border border-slate-800 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 border-b border-slate-800/80 pb-3">
           <div>
             <h2 className="text-base font-bold text-white flex items-center gap-2">
-              <span>Downstream Separation Route</span>
+              <span>Downstream Process Train (DSP Flowsheet)</span>
             </h2>
             <p className="text-xs text-slate-400 mt-0.5">
-              Select a separation process to immediately compare its mass balance, solvent loss, and net margin below.
+              Select a separation flowsheet to immediately evaluate its mass balance, solvent loss, and net margin below.
             </p>
           </div>
           <span className="text-xs font-mono text-cyan-400 bg-cyan-950/40 px-2.5 py-1 rounded border border-cyan-800/40 self-start sm:self-auto">
-            Active: {ROUTES.find(r => r.id === route)?.shortName}
+            Active: {FLOWSHEETS.find(r => r.id === route)?.shortName}
           </span>
         </div>
         
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
-          {ROUTES.map((r) => {
+          {FLOWSHEETS.map((r) => {
             const isSelected = route === r.id;
             return (
               <div
@@ -255,7 +257,7 @@ export default function EconomicsScreen() {
                     htmlFor={`route-${r.id}`}
                     className={`text-xs font-semibold cursor-pointer ${isSelected ? 'text-blue-400' : 'text-slate-400'}`}
                   >
-                    {isSelected ? 'Active Selection' : 'Select Process'}
+                    {isSelected ? 'Active Selection' : 'Select Flowsheet'}
                   </label>
                 </div>
               </div>
@@ -323,7 +325,7 @@ export default function EconomicsScreen() {
 
             {results.downstream_breakdown && (
               <div>
-                <h3 className="text-sm font-bold text-slate-400 uppercase tracking-wider mb-2">Downstream Separation Physics</h3>
+                <h3 className="text-sm font-bold text-slate-400 uppercase tracking-wider mb-2">Downstream Flowsheet Mass & Energy Balance</h3>
                 <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
                   <div className="bg-slate-900/40 p-3 rounded-lg border border-slate-800/50">
                     <div className="text-[10px] text-slate-500 uppercase">Ethanol Lost</div>

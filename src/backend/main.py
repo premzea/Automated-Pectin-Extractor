@@ -30,10 +30,10 @@ import pandas as pd
 from pydantic import BaseModel
 
 try:
-    from pectin.economics import CostAssumptions, MarketPricing, EconomicsEngine, Route
+    from pectin.economics import CostAssumptions, MarketPricing, EconomicsEngine, DownstreamFlowsheet, Route
 except ImportError:
     # Handle if not installed
-    CostAssumptions = MarketPricing = EconomicsEngine = Route = None
+    CostAssumptions = MarketPricing = EconomicsEngine = DownstreamFlowsheet = Route = None
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -778,7 +778,8 @@ class RecipeOptimizationRequest(BaseModel):
     max_time_min: float = 90.0
     target_d50_um: Optional[float] = None
     objective: str = "yield"
-    route: Optional[str] = "hybrid"
+    downstream_flowsheet: Optional[str] = "hybrid"
+    route: Optional[str] = None # backward compatibility
     market_pricing: Optional[dict] = None
     cost_assumptions: Optional[dict] = None
 
@@ -805,7 +806,13 @@ async def optimize_recipe(req: RecipeOptimizationRequest):
         pH_grid = np.linspace(1.8, 3.0, 25)
         d50_grid = [float(req.target_d50_um)] if req.target_d50_um else [150.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0]
         
-        target_route = Route(req.route) if (req.route and req.route in [r.value for r in Route]) else Route.HYBRID
+        raw_fs = req.downstream_flowsheet or req.route or "hybrid"
+        if raw_fs in ["conventional", "conventional_evaporative"]:
+            target_fs = DownstreamFlowsheet.CONVENTIONAL_EVAPORATIVE
+        elif raw_fs in ["direct_drying", "zero_solvent_direct_drying", "direct_spray_drying"]:
+            target_fs = DownstreamFlowsheet.ZERO_SOLVENT_DIRECT_DRYING
+        else:
+            target_fs = DownstreamFlowsheet.HYBRID_MEMBRANE_SOLVENT
 
         for T in T_grid:
             for pH in pH_grid:
@@ -840,7 +847,8 @@ async def optimize_recipe(req: RecipeOptimizationRequest):
                         batch_res = engine.evaluate_batch(
                             batch_kg=100.0,
                             yield_kg_per_kg_peel=p_sol_max,
-                            route=target_route,
+                            flowsheet=target_fs,
+                            target_ph=float(pH),
                             temp_c=float(T)
                         )
                         score = batch_res.economic_contribution_usd
@@ -858,9 +866,15 @@ async def optimize_recipe(req: RecipeOptimizationRequest):
 
                     if score > best_score:
                         best_score = score
-                        route_label = "Conventional (Route 3)" if target_route == Route.CONVENTIONAL else ("Direct Drying (Route 1)" if target_route == Route.DIRECT_DRYING else "UF/DF + Ethanol (Route 2)")
+                        if target_fs == DownstreamFlowsheet.CONVENTIONAL_EVAPORATIVE:
+                            flowsheet_label = "Conventional Evaporative Train (80% Evap + 2:1 EtOH)"
+                        elif target_fs == DownstreamFlowsheet.ZERO_SOLVENT_DIRECT_DRYING:
+                            flowsheet_label = "Zero-Solvent Direct Drying Train (UF/DF Diafiltration)"
+                        else:
+                            flowsheet_label = "Hybrid Membrane–Solvent Train (UF/DF + 1:1 EtOH)"
+                            
                         explanation = (
-                            f"Maximizes net economic contribution (${best_score:.2f}/100kg batch) via {route_label} separation at T={round(float(T), 1)}°C, pH={round(float(pH), 2)} while preserving DE >= {round(float(req.target_de_min * 100.0), 1)}%."
+                            f"Maximizes net economic contribution (${best_score:.2f}/100kg batch) via {flowsheet_label} at T={round(float(T), 1)}°C, pH={round(float(pH), 2)} while preserving DE >= {round(float(req.target_de_min * 100.0), 1)}%."
                             if req.objective == "contribution"
                             else f"Maximizes peak soluble yield ({round(float(est_yield_pct), 1)}%) at t={round(float(t_peak), 1)} min with d50={round(float(d50), 0)} µm while preserving DE >= {round(float(req.target_de_min * 100.0), 1)}%."
                         )
@@ -872,7 +886,8 @@ async def optimize_recipe(req: RecipeOptimizationRequest):
                             "est_yield": round(float(est_yield_pct), 1),
                             "est_de": round(float(est_de * 100.0), 1),
                             "est_quality": f"High Grade (DE {round(float(est_de * 100.0), 1)}%)",
-                            "route": target_route.value,
+                            "downstream_flowsheet": target_fs.value,
+                            "route": target_fs.value,
                             "explanation": explanation
                         }
 
@@ -943,7 +958,8 @@ class EconomicsEvaluateRequest(BaseModel):
     market_pricing: dict
     yield_kg_per_kg_peel: float
     batch_kg: float = 1000.0 # 1 tonne by default
-    route: Route = Route.CONVENTIONAL
+    downstream_flowsheet: Optional[str] = None
+    route: Optional[Union[Route, str]] = None # alias
     target_ph: float = 2.2
     liquid_ratio: float = 15.0
 
@@ -956,10 +972,11 @@ async def evaluate_economics(req: EconomicsEvaluateRequest):
     market = MarketPricing(**req.market_pricing)
     engine = EconomicsEngine(costs=costs, market=market)
     
+    target_fs = req.downstream_flowsheet or req.route or "hybrid"
     batch_res = engine.evaluate_batch(
         batch_kg=req.batch_kg,
         yield_kg_per_kg_peel=req.yield_kg_per_kg_peel,
-        route=req.route,
+        flowsheet=target_fs,
         liquid_ratio=req.liquid_ratio,
         target_ph=req.target_ph
     )
@@ -976,6 +993,7 @@ async def evaluate_economics(req: EconomicsEvaluateRequest):
         "citric_acid_used_kg": batch_res.citric_acid_used_kg,
         "water_used_l": batch_res.water_used_l,
         "downstream_breakdown": {
+            "flowsheet": batch_res.separation_physics.flowsheet.value,
             "route": batch_res.separation_physics.route.value,
             "ethanol_consumed_l": batch_res.separation_physics.ethanol_consumed_l,
             "membrane_area_m2": batch_res.separation_physics.membrane_area_m2,
