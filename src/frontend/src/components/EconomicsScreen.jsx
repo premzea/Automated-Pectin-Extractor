@@ -42,6 +42,13 @@ const FLOWSHEETS = [
     tag: 'Industrial Benchmark / High OPEX', 
     desc: '80% thermal water evaporation followed by 2:1 bulk ethanol precipitation. High energy and distillation recovery load.' 
   },
+  { 
+    id: 'liquid_concentrate', 
+    name: 'Liquid Concentrate Formulation Train', 
+    shortName: 'Liquid Concentrate (Zero Drying)',
+    tag: 'Nutraceutical / Lowest Energy', 
+    desc: 'Ultrafiltration isolation to a liquid concentrate. Bypasses final thermal drying entirely, drastically cutting energy costs.' 
+  },
 ];
 
 const ROUTES = FLOWSHEETS; // Alias for backward compatibility
@@ -213,7 +220,7 @@ export default function EconomicsScreen() {
           </span>
         </div>
         
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 pt-1">
           {FLOWSHEETS.map((r) => {
             const isSelected = route === r.id;
             return (

@@ -829,6 +829,7 @@ export default function SimulationCampaignScreen({ initialState, onLaunchOptimiz
                       <option value="hybrid">Hybrid Membrane–Solvent (UF/DF + 1:1 EtOH)</option>
                       <option value="direct_drying">Zero-Solvent Direct Spray Drying</option>
                       <option value="conventional">Conventional Evaporative (2:1 EtOH)</option>
+                      <option value="liquid_concentrate">Liquid Concentrate Formulation (Zero Drying)</option>
                     </select>
                   </div>
                 )}
