@@ -22,12 +22,19 @@ import sqlite3
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Optional
+from typing import Optional, List
 
 import random
 import numpy as np
 import pandas as pd
-import statsmodels.api as sm
+from pydantic import BaseModel
+
+try:
+    from pectin.economics import CostAssumptions, MarketPricing, EconomicsEngine, Route
+except ImportError:
+    # Handle if not installed
+    CostAssumptions = MarketPricing = EconomicsEngine = Route = None
+
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -66,7 +73,23 @@ def init_db(is_simulated: bool = False) -> None:
             c_citric REAL,
             d50_um REAL,
             start_time TEXT NOT NULL,
-            end_time TEXT
+            end_time TEXT,
+            economic_contribution REAL
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS cost_assumptions (
+            run_id TEXT PRIMARY KEY,
+            feedstock_usd_per_kg REAL,
+            citric_acid_usd_per_kg REAL,
+            water_usd_per_l REAL,
+            electricity_usd_per_kwh REAL,
+            thermal_energy_usd_per_mj REAL,
+            drying_usd_per_kg_water REAL,
+            separation_usd_per_l REAL,
+            purification_usd_per_kg_pectin REAL,
+            preset_name TEXT,
+            custom_price_usd_per_kg REAL
         )
     """)
     conn.execute("""
@@ -117,9 +140,19 @@ def init_db(is_simulated: bool = False) -> None:
             timestamp_utc TEXT NOT NULL,
             model_id TEXT NOT NULL,
             final_mape REAL,
-            state_json TEXT
+            state_json TEXT,
+            economic_contribution REAL
         )
     """)
+    # Add columns for existing DBs
+    try:
+        conn.execute("ALTER TABLE runs ADD COLUMN economic_contribution REAL")
+    except sqlite3.OperationalError:
+        pass
+    try:
+        conn.execute("ALTER TABLE campaigns ADD COLUMN economic_contribution REAL")
+    except sqlite3.OperationalError:
+        pass
     conn.commit()
     conn.close()
 
@@ -231,7 +264,8 @@ class DSDAnalyzer:
         x = pd.Series(row).reindex(self.final_model.params.index)
         return float(np.dot(self.final_model.params.values, x.values))
 
-    def optimize(self, bounds: dict[str, tuple], fixed: Optional[dict] = None):
+    def optimize(self, bounds: dict[str, tuple], fixed: Optional[dict] = None, 
+                 objective_type: str = "yield", market_pricing: Optional[dict] = None, cost_assumptions: Optional[dict] = None):
         fixed = fixed or {}
         x0, opt_bounds = [], []
 
@@ -254,11 +288,34 @@ class DSDAnalyzer:
 
         def objective(x):
             fv = dict(zip(self.factor_columns, x))
-            return -self.predict(fv)  # maximize yield == minimize negative yield
+            pred_yield = self.predict(fv)
+            
+            if objective_type == "contribution" and EconomicsEngine:
+                costs = CostAssumptions(**(cost_assumptions or {}))
+                market = MarketPricing(**(market_pricing or {}))
+                engine = EconomicsEngine(costs=costs, market=market)
+                
+                T = fv.get('T_C', 85.0)
+                c_citric = fv.get('c_citric', 0.05)
+                
+                batch_res = engine.evaluate_batch(
+                    batch_kg=100.0,
+                    yield_kg_per_kg_peel=(pred_yield / 100.0),
+                    route=Route.HYBRID,
+                    c_citric_wt_fraction=c_citric,
+                    temp_c=T
+                )
+                
+                return -batch_res.economic_contribution_usd # maximize contribution
+                
+            return -pred_yield  # maximize yield == minimize negative yield
 
         result = minimize(objective, x0=x0, method="L-BFGS-B", bounds=opt_bounds)
         optimal_factors = dict(zip(self.factor_columns, result.x))
-        predicted_yield = -result.fun
+        if objective_type == "contribution":
+            predicted_yield = self.predict(optimal_factors)
+        else:
+            predicted_yield = -result.fun
         return optimal_factors, predicted_yield, bool(result.success)
 
 
@@ -567,6 +624,9 @@ class OptimizeRequest(BaseModel):
     factor_columns: list[str]
     bounds: dict[str, tuple[float, float]]  # per-factor (low, high) search range
     fixed_factors: dict[str, float] = {}    # factors the user wants pinned to a specific value
+    objective: str = "yield"              # "yield" or "contribution"
+    market_pricing: Optional[dict] = None
+    cost_assumptions: Optional[dict] = None
 
 
 @app.post("/api/model/optimize")
@@ -585,7 +645,13 @@ async def optimize_model(req: OptimizeRequest):
         raise HTTPException(400, "No significant main effects found (p<0.05) - check your data.")
 
     final_model = analyzer.fit_final_model()
-    optimal_factors, predicted_yield, converged = analyzer.optimize(req.bounds, req.fixed_factors)
+    optimal_factors, predicted_yield, converged = analyzer.optimize(
+        bounds=req.bounds, 
+        fixed=req.fixed_factors,
+        objective_type=req.objective,
+        market_pricing=req.market_pricing,
+        cost_assumptions=req.cost_assumptions
+    )
 
     run_id = str(uuid.uuid4())
     conn = get_db()
@@ -711,6 +777,10 @@ class RecipeOptimizationRequest(BaseModel):
     target_de_min: float = 0.65
     max_time_min: float = 90.0
     target_d50_um: Optional[float] = None
+    objective: str = "yield"
+    route: Optional[str] = "hybrid"
+    market_pricing: Optional[dict] = None
+    cost_assumptions: Optional[dict] = None
 
 @app.post("/api/campaign/optimize-recipe")
 async def optimize_recipe(req: RecipeOptimizationRequest):
@@ -735,6 +805,8 @@ async def optimize_recipe(req: RecipeOptimizationRequest):
         pH_grid = np.linspace(1.8, 3.0, 25)
         d50_grid = [float(req.target_d50_um)] if req.target_d50_um else [150.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0]
         
+        target_route = Route(req.route) if (req.route and req.route in [r.value for r in Route]) else Route.HYBRID
+
         for T in T_grid:
             for pH in pH_grid:
                 for d50 in d50_grid:
@@ -760,15 +832,38 @@ async def optimize_recipe(req: RecipeOptimizationRequest):
                     est_yield_pct = float(p_sol_max * 100.0)
                     est_de = 0.745 * np.exp(-k_de * (t_peak / 60.0))
 
-                    # Multi-objective score
-                    score = est_yield_pct
-                    if est_de < req.target_de_min:
-                        score -= (req.target_de_min - est_de) * 150.0
-                    score -= 0.04 * (T - 65.0)  # Thermal energy penalty
-                    score -= 0.003 * (300.0 / d50) # Milling energy & filtration penalty for < 200 um
+                    if req.objective == "contribution" and EconomicsEngine:
+                        costs = CostAssumptions(**(req.cost_assumptions or {}))
+                        market = MarketPricing(**(req.market_pricing or {}))
+                        engine = EconomicsEngine(costs=costs, market=market)
+                        
+                        batch_res = engine.evaluate_batch(
+                            batch_kg=100.0,
+                            yield_kg_per_kg_peel=p_sol_max,
+                            route=target_route,
+                            temp_c=float(T)
+                        )
+                        score = batch_res.economic_contribution_usd
+                        
+                        if est_de < req.target_de_min:
+                            score -= (req.target_de_min - est_de) * 500.0  # Big penalty for missing DE spec
+                            
+                    else:
+                        # Multi-objective score
+                        score = est_yield_pct
+                        if est_de < req.target_de_min:
+                            score -= (req.target_de_min - est_de) * 150.0
+                        score -= 0.04 * (T - 65.0)  # Thermal energy penalty
+                        score -= 0.003 * (300.0 / d50) # Milling energy & filtration penalty for < 200 um
 
                     if score > best_score:
                         best_score = score
+                        route_label = "Conventional (Route 3)" if target_route == Route.CONVENTIONAL else ("Direct Drying (Route 1)" if target_route == Route.DIRECT_DRYING else "UF/DF + Ethanol (Route 2)")
+                        explanation = (
+                            f"Maximizes net economic contribution (${best_score:.2f}/100kg batch) via {route_label} separation at T={round(float(T), 1)}°C, pH={round(float(pH), 2)} while preserving DE >= {round(float(req.target_de_min * 100.0), 1)}%."
+                            if req.objective == "contribution"
+                            else f"Maximizes peak soluble yield ({round(float(est_yield_pct), 1)}%) at t={round(float(t_peak), 1)} min with d50={round(float(d50), 0)} µm while preserving DE >= {round(float(req.target_de_min * 100.0), 1)}%."
+                        )
                         best_recipe = {
                             "optimal_temp": round(float(T), 1),
                             "optimal_ph": round(float(pH), 2),
@@ -777,7 +872,8 @@ async def optimize_recipe(req: RecipeOptimizationRequest):
                             "est_yield": round(float(est_yield_pct), 1),
                             "est_de": round(float(est_de * 100.0), 1),
                             "est_quality": f"High Grade (DE {round(float(est_de * 100.0), 1)}%)",
-                            "explanation": f"Maximizes peak soluble yield ({round(float(est_yield_pct), 1)}%) at t={round(float(t_peak), 1)} min with d50={round(float(d50), 0)} µm while preserving DE >= {round(float(req.target_de_min * 100.0), 1)}%."
+                            "route": target_route.value,
+                            "explanation": explanation
                         }
 
         return best_recipe or {
@@ -838,6 +934,56 @@ async def get_campaign(campaign_id: str):
         raise HTTPException(404, "Campaign not found")
     return json.loads(row[0])
 
+# ---------------------------------------------------------------------
+# REST endpoints - Economics
+# ---------------------------------------------------------------------
+
+class EconomicsEvaluateRequest(BaseModel):
+    cost_assumptions: dict
+    market_pricing: dict
+    yield_kg_per_kg_peel: float
+    batch_kg: float = 1000.0 # 1 tonne by default
+    route: Route = Route.CONVENTIONAL
+    target_ph: float = 2.2
+    liquid_ratio: float = 15.0
+
+@app.post("/api/economics/evaluate")
+async def evaluate_economics(req: EconomicsEvaluateRequest):
+    if not EconomicsEngine:
+        raise HTTPException(501, "Economics engine not available. Install pectin.economics.")
+        
+    costs = CostAssumptions(**req.cost_assumptions)
+    market = MarketPricing(**req.market_pricing)
+    engine = EconomicsEngine(costs=costs, market=market)
+    
+    batch_res = engine.evaluate_batch(
+        batch_kg=req.batch_kg,
+        yield_kg_per_kg_peel=req.yield_kg_per_kg_peel,
+        route=req.route,
+        liquid_ratio=req.liquid_ratio,
+        target_ph=req.target_ph
+    )
+    
+    return {
+        "kg_finished_pectin": batch_res.kg_finished_pectin,
+        "total_process_cost_usd": batch_res.total_process_cost_usd,
+        "upstream_cost_usd": batch_res.upstream_cost_usd,
+        "downstream_cost_usd": batch_res.downstream_cost_usd,
+        "revenue_usd": batch_res.revenue_usd,
+        "economic_contribution_usd": batch_res.economic_contribution_usd,
+        "break_even_max_process_cost_usd": batch_res.break_even_max_process_cost_usd,
+        "price_used_usd": batch_res.price_used_usd,
+        "citric_acid_used_kg": batch_res.citric_acid_used_kg,
+        "water_used_l": batch_res.water_used_l,
+        "downstream_breakdown": {
+            "route": batch_res.separation_physics.route.value,
+            "ethanol_consumed_l": batch_res.separation_physics.ethanol_consumed_l,
+            "membrane_area_m2": batch_res.separation_physics.membrane_area_m2,
+            "evaporation_water_kg": batch_res.separation_physics.evaporation_water_kg,
+            "drying_water_kg": batch_res.separation_physics.drying_water_kg,
+            "downstream_cost_usd": batch_res.downstream_costs.total_downstream_cost_usd
+        }
+    }
 
 # ---------------------------------------------------------------------
 # Serve the frontend SPA

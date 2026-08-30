@@ -1,5 +1,5 @@
 import React from 'react';
-import { Play, Cpu, Database, History, FlaskConical } from 'lucide-react';
+import { Play, Cpu, Database, History, FlaskConical, LineChart } from 'lucide-react';
 
 export default function MainScreen({ onNavigate }) {
   return (
@@ -84,6 +84,19 @@ export default function MainScreen({ onNavigate }) {
             <div>
               <span className="block text-base sm:text-lg">Sandbox</span>
               <span className="text-xs text-slate-400 font-normal">Simulator & ODE calculator</span>
+            </div>
+          </button>
+
+          <button
+            onClick={() => onNavigate('economics')}
+            className="group relative p-5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-base border border-slate-700 hover:border-green-500/50 hover:scale-105 active:scale-95 transition-all duration-300 flex flex-col items-center gap-3 cursor-pointer text-center"
+          >
+            <div className="w-12 h-12 rounded-xl bg-green-500/20 text-green-400 flex items-center justify-center group-hover:scale-110 transition-transform">
+              <LineChart className="w-6 h-6" />
+            </div>
+            <div>
+              <span className="block text-base sm:text-lg">Economics</span>
+              <span className="text-xs text-slate-400 font-normal">Techno-Economic Analysis</span>
             </div>
           </button>
         </div>

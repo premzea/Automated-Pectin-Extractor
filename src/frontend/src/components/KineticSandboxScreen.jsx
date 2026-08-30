@@ -20,7 +20,8 @@ export default function KineticSandboxScreen({ onTransferToRun, onBack }) {
     ph: 2.2,
     d50_um: 300.0,
     c_citric: 0.05,
-    time_min: 90.0
+    time_min: 90.0,
+    n_recovery: 0.9
   });
 
   // Kinetic Parameters State
@@ -224,6 +225,12 @@ export default function KineticSandboxScreen({ onTransferToRun, onBack }) {
                   <span>2.5</span>
                   <span>4.0 (Mild)</span>
                 </div>
+                <div className="flex justify-between items-center text-[10px] text-slate-400 font-mono bg-slate-900/60 px-2.5 py-1.5 rounded-lg border border-slate-800/80">
+                  <span className="text-slate-400">Est. Citric Acid:</span>
+                  <span className="text-yellow-400 font-bold">
+                    {((Math.pow(10, -conditions.ph) * (1.0 + (Math.pow(10, -conditions.ph) / 7.4e-4))) * 192.12).toFixed(1)} g/L
+                  </span>
+                </div>
               </div>
 
               {/* Particle Size d50 */}
@@ -271,6 +278,30 @@ export default function KineticSandboxScreen({ onTransferToRun, onBack }) {
                   <span>20 min</span>
                   <span>90 min</span>
                   <span>180 min</span>
+                </div>
+              </div>
+
+              {/* Purification Recovery */}
+              <div className="space-y-2">
+                <div className="flex justify-between items-center text-xs">
+                  <span className="font-medium text-slate-300">Purification Recovery (η):</span>
+                  <span className="font-mono font-bold text-green-400 bg-green-500/10 px-2 py-0.5 rounded border border-green-500/20">
+                    {(conditions.n_recovery * 100).toFixed(0)} %
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min="0.5"
+                  max="1.0"
+                  step="0.01"
+                  value={conditions.n_recovery}
+                  onChange={(e) => setConditions({ ...conditions, n_recovery: parseFloat(e.target.value) })}
+                  className="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-green-500"
+                />
+                <div className="flex justify-between text-[10px] text-slate-500 font-mono">
+                  <span>50%</span>
+                  <span>90%</span>
+                  <span>100%</span>
                 </div>
               </div>
             </div>
@@ -551,7 +582,7 @@ export default function KineticSandboxScreen({ onTransferToRun, onBack }) {
             </div>
 
             {showFormulas && (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs font-mono pt-1">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs font-mono pt-1">
                 <div className="p-3 rounded-xl bg-slate-950/80 border border-slate-800/80 space-y-1">
                   <span className="text-slate-500 text-[10px]">Optimal Peak Extraction Time:</span>
                   <div className="text-slate-300">
@@ -563,12 +594,22 @@ export default function KineticSandboxScreen({ onTransferToRun, onBack }) {
                 </div>
 
                 <div className="p-3 rounded-xl bg-slate-950/80 border border-slate-800/80 space-y-1">
-                  <span className="text-slate-500 text-[10px]">Maximum Attainable Yield:</span>
+                  <span className="text-slate-500 text-[10px]">Max Extracted Yield:</span>
                   <div className="text-slate-300">
                     Y_max = (k_hyd / k_ext)^(k_hyd / (k_ext - k_hyd))
                   </div>
                   <div className="text-emerald-400 font-bold text-sm pt-1">
                     = {(analytics.p_sol_max * 100).toFixed(1)} %
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-xl bg-slate-950/80 border border-slate-800/80 space-y-1">
+                  <span className="text-slate-500 text-[10px]">Purified Yield:</span>
+                  <div className="text-slate-300">
+                    Y_purified = Y_max * η_recovery
+                  </div>
+                  <div className="text-emerald-400 font-bold text-sm pt-1">
+                    = {(analytics.p_sol_max * conditions.n_recovery * 100).toFixed(1)} %
                   </div>
                 </div>
               </div>

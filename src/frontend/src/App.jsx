@@ -8,6 +8,7 @@ import PastRunsScreen from './components/PastRunsScreen';
 import SimulationCampaignScreen from './components/SimulationCampaignScreen';
 import PastCampaignsScreen from './components/PastCampaignsScreen';
 import KineticSandboxScreen from './components/KineticSandboxScreen';
+import EconomicsScreen from './components/EconomicsScreen';
 
 export default function App() {
   // Navigation State: 'main' | 'new_run_select' | 'run_config' | 'active_run' | 'past_runs' | 'simulation_campaign'
@@ -302,6 +303,9 @@ export default function App() {
               setCurrentScreen('main');
             }}
           />
+        )}
+        {currentScreen === 'economics' && (
+          <EconomicsScreen />
         )}
       </main>
     </div>

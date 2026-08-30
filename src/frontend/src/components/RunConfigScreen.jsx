@@ -18,15 +18,34 @@ export default function RunConfigScreen({ mode, onStartRun, initialConfig }) {
   const [ph, setPh] = useState(initialConfig?.ph ?? 2.2);
   const [temp, setTemp] = useState(initialConfig?.temp ?? 85);
   const [lsr, setLsr] = useState(initialConfig?.lsr ?? 15);
-  const [cCitric, setCCitric] = useState(initialConfig?.C_citric ?? 0.05);
   const [d50Um, setD50Um] = useState(initialConfig?.d50_um ?? 300);
   const [estYield, setEstYield] = useState(initialConfig?.estYield ?? 11.5);
   const [estQuality, setEstQuality] = useState(initialConfig?.estQuality ?? 'High Grade (DE 68%)');
   const [autoStop, setAutoStop] = useState(initialConfig?.autoStop ?? true);
 
+  // Dynamic Citric Acid Requirement (Thermodynamic Ka1 equilibrium)
+  const calculateCitricRequired = (targetPh, peelMassG, lsrVal) => {
+    const phVal = Math.max(1.2, Math.min(6.0, parseFloat(targetPh) || 2.2));
+    const hPlus = Math.pow(10, -phVal);
+    const ka1 = 7.4e-4;
+    const cMolar = hPlus * (1.0 + (hPlus / ka1)); // mol/L
+    const cGPerL = cMolar * 192.12; // g/L
+    const waterVolL = ((parseFloat(peelMassG) || 40) * (parseFloat(lsrVal) || 15)) / 1000.0;
+    const totalAcidG = cGPerL * waterVolL;
+    return {
+      cMolar: parseFloat(cMolar.toFixed(4)),
+      cGPerL: parseFloat(cGPerL.toFixed(2)),
+      totalAcidG: parseFloat(totalAcidG.toFixed(2)),
+      waterVolMl: Math.round(waterVolL * 1000)
+    };
+  };
+
+  const currentCitric = calculateCitricRequired(ph, peelMass, lsr);
+
   // Modal State
   const [showModal, setShowModal] = useState(false);
   const [calculatedWater, setCalculatedWater] = useState(0);
+  const [calculatedAcid, setCalculatedAcid] = useState(0);
 
   // Update read-only params if in Optimized mode when ripeness changes
   useEffect(() => {
@@ -56,7 +75,7 @@ export default function RunConfigScreen({ mode, onStartRun, initialConfig }) {
     }
   };
 
-  // Submit button clicked -> Calculate water & trigger modal
+  // Submit button clicked -> Calculate water & acid trigger modal
   const handleSetAndContinue = () => {
     const numMass = parseFloat(peelMass);
     if (isNaN(numMass) || numMass <= 0 || numMass > 50) {
@@ -69,13 +88,14 @@ export default function RunConfigScreen({ mode, onStartRun, initialConfig }) {
       return;
     }
 
-    // Calculation: Water Amount = Peel Mass * LSR
-    const water = numMass * lsr;
-    setCalculatedWater(water);
+    const calc = calculateCitricRequired(ph, numMass, lsr);
+    setCalculatedWater(calc.waterVolMl);
+    setCalculatedAcid(calc.totalAcidG);
     setShowModal(true);
   };
 
   const handleConfirmStart = () => {
+    const calc = calculateCitricRequired(ph, peelMass, lsr);
     const configData = {
       runName,
       mode,
@@ -87,7 +107,9 @@ export default function RunConfigScreen({ mode, onStartRun, initialConfig }) {
       ph: Number(ph),
       temp: Number(temp),
       lsr: Number(lsr),
-      C_citric: Number(cCitric),
+      C_citric: calc.cMolar,
+      citric_acid_g: calc.totalAcidG,
+      citric_g_per_l: calc.cGPerL,
       d50_um: Number(d50Um),
       estYield: Number(estYield),
       estQuality: estQuality,
@@ -325,19 +347,18 @@ export default function RunConfigScreen({ mode, onStartRun, initialConfig }) {
               />
             </div>
 
-            {/* C_citric */}
+            {/* Citric Acid Dosage (Auto-calculated from pH) */}
             <div className="bg-slate-900/80 p-4 rounded-xl border border-slate-800">
-              <label className="block text-[11px] font-medium text-slate-400 mb-1">C_citric (M)</label>
-              <input
-                type="number"
-                step="0.01"
-                disabled={mode === 'optimized'}
-                value={cCitric}
-                onChange={(e) => setCCitric(e.target.value)}
-                className={`w-full bg-slate-950 border rounded-lg px-3 py-2 text-white font-mono text-sm ${
-                  mode === 'optimized' ? 'border-slate-800 text-slate-400 cursor-not-allowed' : 'border-slate-700 focus:border-orange-500'
-                }`}
-              />
+              <div className="flex justify-between items-center mb-1">
+                <label className="block text-[11px] font-medium text-slate-400">Citric Acid (Auto)</label>
+                <span className="text-[9px] font-mono text-yellow-400 bg-yellow-500/10 px-1.5 py-0.5 rounded border border-yellow-500/20">
+                  for pH {ph}
+                </span>
+              </div>
+              <div className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white font-mono text-sm flex justify-between items-center">
+                <span className="text-yellow-400 font-bold">{currentCitric.cGPerL} g/L</span>
+                <span className="text-xs text-slate-400">({currentCitric.totalAcidG} g)</span>
+              </div>
             </div>
 
             {/* d50_um */}
@@ -415,17 +436,27 @@ export default function RunConfigScreen({ mode, onStartRun, initialConfig }) {
             </div>
 
             <div className="space-y-3">
-              <h3 className="text-2xl font-bold text-white">Reactor Water Load Calculation</h3>
-              <div className="p-4 rounded-2xl bg-blue-500/10 border border-blue-500/30 text-blue-100 text-sm space-y-2">
-                <p className="font-medium text-base">
-                  Please load the reactor with <span className="font-bold text-blue-300 underline text-lg">{calculatedWater} mL</span> of water.
-                </p>
-                <div className="text-xs text-blue-300/80 font-mono pt-1">
-                  Math: Peel Mass ({peelMass} g) × LSR (1:{lsr}) = {calculatedWater} mL
+              <h3 className="text-2xl font-bold text-white">Reactor Reagent Load Calculation</h3>
+              <div className="p-4 rounded-2xl bg-blue-500/10 border border-blue-500/30 text-blue-100 text-sm space-y-3">
+                <div>
+                  <p className="font-medium text-base">
+                    1. Water: <span className="font-bold text-cyan-300 underline text-lg">{calculatedWater} mL</span>
+                  </p>
+                  <div className="text-xs text-cyan-300/80 font-mono pt-0.5">
+                    Peel Mass ({peelMass} g) × LSR (1:{lsr}) = {calculatedWater} mL
+                  </div>
+                </div>
+                <div>
+                  <p className="font-medium text-base">
+                    2. Citric Acid: <span className="font-bold text-yellow-300 underline text-lg">{calculatedAcid} g</span>
+                  </p>
+                  <div className="text-xs text-yellow-300/80 font-mono pt-0.5">
+                    Target pH {ph} requires {currentCitric.cGPerL} g/L ({calculatedAcid} g total)
+                  </div>
                 </div>
               </div>
               <p className="text-slate-300 text-sm font-medium pt-2">
-                Is the reactor loaded and ready?
+                Is the reactor loaded with water, peel, and citric acid?
               </p>
             </div>
 

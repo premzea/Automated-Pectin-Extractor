@@ -26,16 +26,22 @@ export default function SimulationCampaignScreen({ initialState, onLaunchOptimiz
   const [optRecipeLoading, setOptRecipeLoading] = useState(false);
   const [optRecipeData, setOptRecipeData] = useState(initialState?.optRecipeData || null);
   const [showRecipeModal, setShowRecipeModal] = useState(false);
+  const [optimizationObjective, setOptimizationObjective] = useState(initialState?.optRecipeData?.objective || "yield"); // 'yield' | 'contribution'
+  const [optimizationRoute, setOptimizationRoute] = useState(initialState?.optRecipeData?.route || "hybrid"); // 'hybrid' | 'direct_drying' | 'conventional'
 
-  const handleOptimizeRecipe = async (forceRecompute = false) => {
+  const handleOptimizeRecipe = async (forceRecompute = false, objOverride = null, routeOverride = null) => {
+    const targetObj = objOverride || optimizationObjective;
+    const targetRoute = routeOverride || optimizationRoute;
     // If recipe is already cached for this campaign, open modal instantly with 0ms latency
-    if (optRecipeData && !forceRecompute) {
+    if (optRecipeData && !forceRecompute && optRecipeData.objective === targetObj && (targetObj !== "contribution" || optRecipeData.route === targetRoute)) {
       setShowRecipeModal(true);
       return;
     }
 
     if (!status?.posterior_means) return;
     setOptRecipeLoading(true);
+    setOptimizationObjective(targetObj);
+    setOptimizationRoute(targetRoute);
     try {
       const res = await fetch('http://127.0.0.1:5000/api/campaign/optimize-recipe', {
         method: 'POST',
@@ -43,11 +49,15 @@ export default function SimulationCampaignScreen({ initialState, onLaunchOptimiz
         body: JSON.stringify({
           model_id: selectedModel,
           posterior_means: status.posterior_means,
-          target_de_min: 0.65
+          target_de_min: 0.65,
+          objective: targetObj,
+          route: targetRoute
         })
       });
       if (res.ok) {
         const recipe = await res.json();
+        recipe.objective = targetObj;
+        recipe.route = targetRoute;
         setOptRecipeData(recipe);
         setShowRecipeModal(true);
 
@@ -796,6 +806,33 @@ export default function SimulationCampaignScreen({ initialState, onLaunchOptimiz
               >
                 Close
               </button>
+              <div className="flex items-center gap-3 mr-auto flex-wrap">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-xs text-slate-400">Target:</span>
+                  <select
+                    className="bg-slate-800 text-xs border border-slate-700 rounded px-2 py-1 outline-none text-emerald-400 font-medium"
+                    value={optimizationObjective}
+                    onChange={(e) => handleOptimizeRecipe(true, e.target.value, optimizationRoute)}
+                  >
+                    <option value="yield">Max Yield</option>
+                    <option value="contribution">Max Economics</option>
+                  </select>
+                </div>
+                {optimizationObjective === "contribution" && (
+                  <div className="flex items-center gap-1.5 animate-in fade-in duration-200">
+                    <span className="text-xs text-slate-400">Route:</span>
+                    <select
+                      className="bg-slate-800 text-xs border border-slate-700 rounded px-2 py-1 outline-none text-cyan-400 font-medium"
+                      value={optimizationRoute}
+                      onChange={(e) => handleOptimizeRecipe(true, optimizationObjective, e.target.value)}
+                    >
+                      <option value="hybrid">Route 2 (UF/DF + Ethanol)</option>
+                      <option value="direct_drying">Route 1 (Direct Drying)</option>
+                      <option value="conventional">Route 3 (Conventional)</option>
+                    </select>
+                  </div>
+                )}
+              </div>
               <button
                 onClick={() => handleOptimizeRecipe(true)}
                 disabled={optRecipeLoading}
