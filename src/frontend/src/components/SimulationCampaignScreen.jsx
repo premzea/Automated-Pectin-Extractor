@@ -24,10 +24,16 @@ export default function SimulationCampaignScreen({ initialState, onLaunchOptimiz
 
   // Recipe Optimization from Posteriors state
   const [optRecipeLoading, setOptRecipeLoading] = useState(false);
-  const [optRecipeData, setOptRecipeData] = useState(null);
+  const [optRecipeData, setOptRecipeData] = useState(initialState?.optRecipeData || null);
   const [showRecipeModal, setShowRecipeModal] = useState(false);
 
-  const handleOptimizeRecipe = async () => {
+  const handleOptimizeRecipe = async (forceRecompute = false) => {
+    // If recipe is already cached for this campaign, open modal instantly with 0ms latency
+    if (optRecipeData && !forceRecompute) {
+      setShowRecipeModal(true);
+      return;
+    }
+
     if (!status?.posterior_means) return;
     setOptRecipeLoading(true);
     try {
@@ -44,6 +50,26 @@ export default function SimulationCampaignScreen({ initialState, onLaunchOptimiz
         const recipe = await res.json();
         setOptRecipeData(recipe);
         setShowRecipeModal(true);
+
+        // Persist cached recipe in DB if campaign record exists
+        if (campaignDbId) {
+          const finalState = {
+            status, initialStatus, history, campaignComplete,
+            analysisStatus, analysisData,
+            models, selectedModel, setupLoading: false,
+            optRecipeData: recipe
+          };
+          fetch('http://127.0.0.1:5000/api/campaign/save', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+              campaign_id: campaignDbId,
+              model_id: selectedModel,
+              final_mape: status?.mape || 0,
+              state_json: JSON.stringify(finalState)
+            })
+          }).catch(console.error);
+        }
       }
     } catch (e) {
       console.error("Failed to optimize recipe", e);
@@ -490,10 +516,10 @@ export default function SimulationCampaignScreen({ initialState, onLaunchOptimiz
               {campaignComplete && (
                 <>
                   <button
-                    onClick={handleOptimizeRecipe}
+                    onClick={() => handleOptimizeRecipe(false)}
                     disabled={optRecipeLoading}
                     className="px-6 py-4 rounded-xl font-bold text-base bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white shadow-[0_0_20px_rgba(16,185,129,0.3)] transition-all flex items-center gap-2.5 h-[60px] cursor-pointer"
-                    title="Compute optimal reactor recipe from posterior parameters"
+                    title={optRecipeData ? "View previously computed optimal reactor recipe" : "Compute optimal reactor recipe from posterior parameters"}
                   >
                     {optRecipeLoading ? (
                       <>
@@ -503,7 +529,7 @@ export default function SimulationCampaignScreen({ initialState, onLaunchOptimiz
                     ) : (
                       <>
                         <Sparkles className="w-5 h-5 fill-current" />
-                        <span>Optimize Recipe & Start Batch</span>
+                        <span>{optRecipeData ? "View Optimal Recipe" : "Optimize Recipe & Start Batch"}</span>
                       </>
                     )}
                   </button>
@@ -763,12 +789,21 @@ export default function SimulationCampaignScreen({ initialState, onLaunchOptimiz
               </div>
             </div>
 
-            <div className="flex gap-4 pt-2">
+            <div className="flex gap-3 pt-2">
               <button
                 onClick={() => setShowRecipeModal(false)}
-                className="flex-1 py-3.5 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm transition-colors cursor-pointer"
+                className="px-5 py-3.5 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm transition-colors cursor-pointer"
               >
                 Close
+              </button>
+              <button
+                onClick={() => handleOptimizeRecipe(true)}
+                disabled={optRecipeLoading}
+                className="px-4 py-3.5 rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-300 font-medium text-xs transition-colors cursor-pointer flex items-center gap-1.5"
+                title="Force re-running the 3D optimization calculation"
+              >
+                {optRecipeLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-400" /> : <Sparkles className="w-3.5 h-3.5 text-emerald-400" />}
+                <span>Re-calculate</span>
               </button>
               <button
                 onClick={() => {
