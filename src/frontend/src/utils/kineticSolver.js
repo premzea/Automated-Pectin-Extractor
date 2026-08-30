@@ -31,42 +31,42 @@ export const PRESET_SCENARIOS = {
   kliemann_2009: {
     name: "Kliemann (2009) Optimal",
     description: "Published 80 min passion fruit peel extraction protocol at moderate temperature (65°C) and citric acid buffer.",
-    conditions: { temp_c: 65.0, ph: 2.2, d50_um: 300.0, c_citric: 0.05, time_min: 80.0 },
+    conditions: { temp_c: 65.0, ph: 2.2, d50_um: 300.0, c_citric: 0.05, time_min: 80.0, n_recovery: 0.95 },
     params: { ...DEFAULT_KINETIC_PARAMS },
     feedstock: { P_mat_0: 1.0, initial_DE: 74.5, initial_Mw: 654000 }
   },
   diaz_2007: {
     name: "Diaz (2007) Acid Degradation",
     description: "Published 60 min high-temperature acid extraction tracking polymer degradation across extended residence time.",
-    conditions: { temp_c: 90.0, ph: 1.8, d50_um: 300.0, c_citric: 0.05, time_min: 60.0 },
+    conditions: { temp_c: 90.0, ph: 1.8, d50_um: 300.0, c_citric: 0.05, time_min: 60.0, n_recovery: 0.95 },
     params: { ...DEFAULT_KINETIC_PARAMS, Ea_hyd: 44000.0, Ea_deg: 52000.0 },
     feedstock: { P_mat_0: 1.0, initial_DE: 74.5, initial_Mw: 654000 }
   },
   high_temp_rapid: {
     name: "Fast Thermal Extraction (95°C)",
     description: "Published 30 min rapid thermal extraction under intense thermal driving force.",
-    conditions: { temp_c: 95.0, ph: 2.5, d50_um: 200.0, c_citric: 0.05, time_min: 30.0 },
+    conditions: { temp_c: 95.0, ph: 2.5, d50_um: 200.0, c_citric: 0.05, time_min: 30.0, n_recovery: 0.95 },
     params: { ...DEFAULT_KINETIC_PARAMS },
     feedstock: { P_mat_0: 1.0, initial_DE: 74.5, initial_Mw: 654000 }
   },
   cold_acid_mild: {
     name: "Mild Cold Leaching (45°C, 120 min)",
     description: "Published 120 min low-temperature protocol (Garna et al. 2007 / Yapo 2009) for high-Mw native pectin preservation.",
-    conditions: { temp_c: 45.0, ph: 1.5, d50_um: 150.0, c_citric: 0.08, time_min: 120.0 },
+    conditions: { temp_c: 45.0, ph: 1.5, d50_um: 150.0, c_citric: 0.08, time_min: 120.0, n_recovery: 0.95 },
     params: { ...DEFAULT_KINETIC_PARAMS },
     feedstock: { P_mat_0: 1.0, initial_DE: 76.0, initial_Mw: 720000 }
   },
   cold_coarse_slow: {
     name: "Slow Cold Leaching (Coarse 600 µm, 180 min)",
     description: "Published 3-hour diffusion-limited cold extraction on coarse feedstock to protect macromolecular integrity.",
-    conditions: { temp_c: 45.0, ph: 2.0, d50_um: 600.0, c_citric: 0.05, time_min: 180.0 },
+    conditions: { temp_c: 45.0, ph: 2.0, d50_um: 600.0, c_citric: 0.05, time_min: 180.0, n_recovery: 0.95 },
     params: { ...DEFAULT_KINETIC_PARAMS },
     feedstock: { P_mat_0: 1.0, initial_DE: 76.0, initial_Mw: 720000 }
   },
   fine_milled_peel: {
     name: "Fine Milled Powder (150 µm, 45 min)",
     description: "Published 45 min trial evaluating mass transfer acceleration from ultra-fine particle milling.",
-    conditions: { temp_c: 70.0, ph: 2.1, d50_um: 150.0, c_citric: 0.05, time_min: 45.0 },
+    conditions: { temp_c: 70.0, ph: 2.1, d50_um: 150.0, c_citric: 0.05, time_min: 45.0, n_recovery: 0.95 },
     params: { ...DEFAULT_KINETIC_PARAMS },
     feedstock: { P_mat_0: 1.0, initial_DE: 74.5, initial_Mw: 654000 }
   }

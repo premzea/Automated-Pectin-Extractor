@@ -51,7 +51,11 @@ export default function KineticSandboxScreen({ onTransferToRun, onBack }) {
     setSelectedPresetKey(key);
     const preset = PRESET_SCENARIOS[key];
     if (preset) {
-      setConditions({ ...preset.conditions });
+      setConditions(prev => ({
+        ...prev,
+        ...preset.conditions,
+        n_recovery: preset.conditions?.n_recovery ?? prev?.n_recovery ?? 0.95
+      }));
       setParams({ ...preset.params });
       setFeedstock({ ...preset.feedstock });
     }
@@ -286,7 +290,7 @@ export default function KineticSandboxScreen({ onTransferToRun, onBack }) {
                 <div className="flex justify-between items-center text-xs">
                   <span className="font-medium text-slate-300">Purification Recovery (η):</span>
                   <span className="font-mono font-bold text-green-400 bg-green-500/10 px-2 py-0.5 rounded border border-green-500/20">
-                    {(conditions.n_recovery * 100).toFixed(0)} %
+                    {(((conditions.n_recovery ?? 0.95)) * 100).toFixed(0)} %
                   </span>
                 </div>
                 <input
@@ -294,13 +298,13 @@ export default function KineticSandboxScreen({ onTransferToRun, onBack }) {
                   min="0.5"
                   max="1.0"
                   step="0.01"
-                  value={conditions.n_recovery}
+                  value={conditions.n_recovery ?? 0.95}
                   onChange={(e) => setConditions({ ...conditions, n_recovery: parseFloat(e.target.value) })}
                   className="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-green-500"
                 />
                 <div className="flex justify-between text-[10px] text-slate-500 font-mono">
                   <span>50%</span>
-                  <span>90%</span>
+                  <span>95%</span>
                   <span>100%</span>
                 </div>
               </div>
@@ -609,7 +613,7 @@ export default function KineticSandboxScreen({ onTransferToRun, onBack }) {
                     Y_purified = Y_max * η_recovery
                   </div>
                   <div className="text-emerald-400 font-bold text-sm pt-1">
-                    = {(analytics.p_sol_max * conditions.n_recovery * 100).toFixed(1)} %
+                    = {(analytics.p_sol_max * (conditions.n_recovery ?? 0.95) * 100).toFixed(1)} %
                   </div>
                 </div>
               </div>
