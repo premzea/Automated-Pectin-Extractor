@@ -64,8 +64,11 @@ export default function KineticSandboxScreen({ onTransferToRun, onBack }) {
             c_citric: conditions.c_citric,
             time_min: conditions.time_min,
             d50_um: conditions.d50_um,
-            num_points: 60
-          })
+            n_recovery: conditions.n_recovery ?? 0.90,
+            num_points: 60,
+            params,
+            feedstock,
+          }),
         });
         if (res.ok) {
           const data = await res.json();
@@ -76,12 +79,12 @@ export default function KineticSandboxScreen({ onTransferToRun, onBack }) {
       } finally {
         setIsSimulating(false);
       }
-    }, 200);
+    }, 150);
 
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [conditions.temp_c, conditions.ph, conditions.c_citric, conditions.time_min, conditions.d50_um]);
+  }, [conditions, params, feedstock]);
 
   const { trajectory = [], rates = { k_ext: 0.035, k_hyd: 0.015 }, analytics = { t_peak: 40, p_sol_max: 0.5 }, finalState = { de_pct: 70, mw_kda: 450 } } = simResult;
 

@@ -416,7 +416,10 @@ class SimPreviewRequest(BaseModel):
     c_citric: float = 0.05
     time_min: float = 90.0
     d50_um: float = 300.0
+    n_recovery: float = 0.90
     num_points: int = 60
+    params: Optional[Dict[str, float]] = None
+    feedstock: Optional[Dict[str, float]] = None
 
 
 def calculate_yield(pH: float, T: float, ET: float, LSR: float, C_citric: float = 0.05, d50_um: float = 300.0, use_fmu: bool = True) -> float:
@@ -427,7 +430,8 @@ def calculate_yield(pH: float, T: float, ET: float, LSR: float, C_citric: float 
                 temperature_celsius=float(T),
                 pH=float(pH),
                 time_min=max(0.1, float(ET)),
-                C_citric=float(C_citric)
+                C_citric=float(C_citric),
+                d50_um=float(d50_um),
             )
             return round(max(0.0, min(100.0, fmu_res["final_yield_pct"])), 2)
         except Exception as e:
@@ -467,6 +471,24 @@ async def sim_preview_endpoint(req: SimPreviewRequest):
         num_pts = max(10, req.num_points)
         output_interval_s = max(1.0, (t_end_min * 60.0) / num_pts)
 
+        p = req.params or {}
+        fs = req.feedstock or {}
+
+        k_ref_ext = float(p.get("k_ref_ext", 0.035))
+        Ea_ext = float(p.get("Ea_ext", 60000.0))
+        alpha = float(p.get("alpha", 1.0))
+        k_ref_hyd = float(p.get("k_ref_hyd", 0.015))
+        Ea_hyd = float(p.get("Ea_hyd", 85000.0))
+        k_ref_deg = float(p.get("k_ref_deg", 0.005))
+        Ea_deg = float(p.get("Ea_deg", 100000.0))
+        k_ref_de = float(p.get("k_ref_de", 0.012))
+        Ea_de = float(p.get("Ea_de", 50000.0))
+
+        raw_de = float(fs.get("initial_DE", 74.5))
+        DE_matrix_0 = raw_de / 100.0 if raw_de > 1.0 else raw_de
+        Mw_matrix_0 = float(fs.get("initial_Mw", 654000.0))
+        rec_eff = float(req.n_recovery)
+
         fmu_res = simulate_fmu_batch(
             temperature_celsius=req.temp_c,
             pH=req.ph,
@@ -474,6 +496,19 @@ async def sim_preview_endpoint(req: SimPreviewRequest):
             C_citric=req.c_citric,
             output_interval_s=output_interval_s,
             pectin_mass_0=1.0,
+            d50_um=req.d50_um,
+            k_ref_ext=k_ref_ext,
+            Ea_ext=Ea_ext,
+            alpha=alpha,
+            k_ref_hyd=k_ref_hyd,
+            Ea_hyd=Ea_hyd,
+            k_ref_deg=k_ref_deg,
+            Ea_deg=Ea_deg,
+            k_ref_de=k_ref_de,
+            Ea_de=Ea_de,
+            Mw_matrix_0=Mw_matrix_0,
+            DE_matrix_0=DE_matrix_0,
+            recovery_eff=rec_eff,
         )
 
         times_s = fmu_res["time_points_s"]
@@ -519,17 +554,17 @@ async def sim_preview_endpoint(req: SimPreviewRequest):
         pH_ref = 2.0
         d_ref = 300.0
         d50 = max(10.0, req.d50_um)
-        phi_d = (d_ref / d50) ** 1.0
+        phi_d = (d_ref / d50) ** alpha
 
         def arrh(k_ref, Ea, n=1.0):
             arg = (-Ea / R) * (1.0 / T_k - 1.0 / T_ref)
             arg = max(-50.0, min(50.0, arg))
             return max(1e-7, k_ref * np.exp(arg) * (10.0 ** (n * (pH_ref - req.ph))))
 
-        k_ext = float(arrh(0.035, 60000.0) * phi_d)
-        k_hyd = float(arrh(0.015, 85000.0))
-        k_deg = float(arrh(0.005, 100000.0))
-        k_de = float(arrh(0.012, 50000.0))
+        k_ext = float(arrh(k_ref_ext, Ea_ext) * phi_d)
+        k_hyd = float(arrh(k_ref_hyd, Ea_hyd))
+        k_deg = float(arrh(k_ref_deg, Ea_deg))
+        k_de = float(arrh(k_ref_de, Ea_de))
 
         p_sol_max_fraction = max_p_sol / 100.0
         analytics = {

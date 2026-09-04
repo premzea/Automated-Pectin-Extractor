@@ -22,6 +22,19 @@ def simulate_fmu_batch(
     dry_matter_mass: float = 1.0,
     pectin_mass_0: float = 0.2333,
     output_interval_s: float = 60.0,
+    d50_um: float = 300.0,
+    k_ref_ext: float = 0.035,
+    Ea_ext: float = 60000.0,
+    alpha: float = 1.0,
+    k_ref_hyd: float = 0.015,
+    Ea_hyd: float = 85000.0,
+    k_ref_deg: float = 0.005,
+    Ea_deg: float = 100000.0,
+    k_ref_de: float = 0.012,
+    Ea_de: float = 50000.0,
+    Mw_matrix_0: float = 654000.0,
+    DE_matrix_0: float = 0.745,
+    recovery_eff: float = 0.90,
     fmu_path: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """
@@ -35,6 +48,19 @@ def simulate_fmu_batch(
         dry_matter_mass: Biomass dry matter mass [kg]
         pectin_mass_0: Initial protopectin mass [kg]
         output_interval_s: Sampling interval for time series [seconds]
+        d50_um: Particle size d50 [µm]
+        k_ref_ext: Base extraction rate constant [1/min]
+        Ea_ext: Extraction activation energy [J/mol]
+        alpha: Particle size scaling exponent [-]
+        k_ref_hyd: Hydrolysis rate constant [1/min]
+        Ea_hyd: Hydrolysis activation energy [J/mol]
+        k_ref_deg: Degradation rate constant [1/min]
+        Ea_deg: Degradation activation energy [J/mol]
+        k_ref_de: De-esterification rate constant [1/min]
+        Ea_de: De-esterification activation energy [J/mol]
+        Mw_matrix_0: Initial matrix molecular weight [Da]
+        DE_matrix_0: Initial matrix degree of esterification [-]
+        recovery_eff: Separation/purification recovery efficiency [-]
         fmu_path: Custom path to .fmu archive (defaults to internal models/)
         
     Returns:
@@ -45,6 +71,10 @@ def simulate_fmu_batch(
         raise FileNotFoundError(f"Digital twin FMU not found at: {path}")
 
     stop_time_s = max(60.0, float(time_min) * 60.0)
+
+    # Particle-size diffusion scaling on the base extraction rate
+    phi_d = (300.0 / max(10.0, float(d50_um))) ** float(alpha)
+    k_ext_effective = float(k_ref_ext) * phi_d
 
     # Execute FMI 2.0 Co-Simulation via FMPy
     result = fmpy.simulate_fmu(
@@ -58,17 +88,17 @@ def simulate_fmu_batch(
             "C_citric": float(C_citric),
             "dry_matter_mass": float(dry_matter_mass),
             "pectin_mass_0": float(pectin_mass_0),
-            "k_ref_ext": 0.035,
-            "Ea_ext": 60000.0,
-            "k_ref_hyd": 0.015,
-            "Ea_hyd": 85000.0,
-            "k_ref_deg": 0.005,
-            "Ea_deg": 100000.0,
-            "k_ref_de": 0.012,
-            "Ea_de": 50000.0,
-            "Mw_matrix_0": 654000.0,
-            "DE_matrix_0": 0.745,
-            "recovery_eff": 0.90,
+            "k_ref_ext": float(k_ext_effective),
+            "Ea_ext": float(Ea_ext),
+            "k_ref_hyd": float(k_ref_hyd),
+            "Ea_hyd": float(Ea_hyd),
+            "k_ref_deg": float(k_ref_deg),
+            "Ea_deg": float(Ea_deg),
+            "k_ref_de": float(k_ref_de),
+            "Ea_de": float(Ea_de),
+            "Mw_matrix_0": float(Mw_matrix_0),
+            "DE_matrix_0": float(DE_matrix_0),
+            "recovery_eff": float(recovery_eff),
         },
     )
 

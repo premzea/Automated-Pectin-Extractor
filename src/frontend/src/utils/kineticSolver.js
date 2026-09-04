@@ -10,18 +10,18 @@ export const PH_REF = 2.0;
 export const D_REF = 300.0;       // 300 µm reference particle size
 
 export const DEFAULT_KINETIC_PARAMS = {
-  k_ref_ext: 0.05,
-  Ea_ext: 35000.0,
+  k_ref_ext: 0.035,
+  Ea_ext: 60000.0,
   n_ext: 1.0,
   alpha: 1.0,
-  k_ref_hyd: 0.03,
-  Ea_hyd: 40000.0,
+  k_ref_hyd: 0.015,
+  Ea_hyd: 85000.0,
   n_hyd: 1.0,
-  k_ref_deg: 0.01,
-  Ea_deg: 50000.0,
+  k_ref_deg: 0.005,
+  Ea_deg: 100000.0,
   n_deg: 1.0,
-  k_ref_de: 0.02,
-  Ea_de: 45000.0,
+  k_ref_de: 0.012,
+  Ea_de: 50000.0,
   n_de: 1.0,
   gamma_citric: 0.0,
   beta_mw: 1.0
