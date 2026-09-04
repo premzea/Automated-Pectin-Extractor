@@ -1,16 +1,15 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip,
   ResponsiveContainer, Legend, ReferenceLine
 } from 'recharts';
 import {
   Sliders, Activity, ArrowRight, RotateCcw, Sparkles,
-  Layers, FlaskConical, Scale, Zap, Info, Flame, ChevronRight
+  Layers, FlaskConical, Scale, Zap, Info, Flame, ChevronRight, Loader2, Cpu
 } from 'lucide-react';
 import {
   DEFAULT_KINETIC_PARAMS,
-  PRESET_SCENARIOS,
-  simulatePectinODE
+  PRESET_SCENARIOS
 } from '../utils/kineticSolver';
 
 export default function KineticSandboxScreen({ onTransferToRun, onBack }) {
@@ -39,12 +38,52 @@ export default function KineticSandboxScreen({ onTransferToRun, onBack }) {
   const [selectedPresetKey, setSelectedPresetKey] = useState('kliemann_2009');
   const [showFormulas, setShowFormulas] = useState(true);
 
-  // Compute ODE simulation in real-time (instant 60fps)
-  const simResult = useMemo(() => {
-    return simulatePectinODE(conditions, params, feedstock, conditions.time_min, 120);
-  }, [conditions, params, feedstock]);
+  // High-fidelity FMU Digital Twin simulation state
+  const [simResult, setSimResult] = useState({
+    trajectory: [],
+    rates: { k_ext: 0.035, k_hyd: 0.015, k_deg: 0.005, k_de: 0.012 },
+    analytics: { t_peak: 40.0, p_sol_max: 0.5, selectivity: 2.33 },
+    finalState: { de_pct: 70.0, mw_kda: 450.0 }
+  });
+  const [isSimulating, setIsSimulating] = useState(false);
+  const debounceRef = useRef(null);
 
-  const { trajectory, rates, analytics, finalState } = simResult;
+  useEffect(() => {
+    if (debounceRef.current) {
+      clearTimeout(debounceRef.current);
+    }
+    debounceRef.current = setTimeout(async () => {
+      setIsSimulating(true);
+      try {
+        const res = await fetch('http://127.0.0.1:5000/api/sim/preview', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            temp_c: conditions.temp_c,
+            ph: conditions.ph,
+            c_citric: conditions.c_citric,
+            time_min: conditions.time_min,
+            d50_um: conditions.d50_um,
+            num_points: 60
+          })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setSimResult(data);
+        }
+      } catch (err) {
+        console.error("FMU preview error:", err);
+      } finally {
+        setIsSimulating(false);
+      }
+    }, 200);
+
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
+  }, [conditions.temp_c, conditions.ph, conditions.c_citric, conditions.time_min, conditions.d50_um]);
+
+  const { trajectory = [], rates = { k_ext: 0.035, k_hyd: 0.015 }, analytics = { t_peak: 40, p_sol_max: 0.5 }, finalState = { de_pct: 70, mw_kda: 450 } } = simResult;
 
   // Handle Preset Switching
   const handleSelectPreset = (key) => {
@@ -93,10 +132,20 @@ export default function KineticSandboxScreen({ onTransferToRun, onBack }) {
           <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-cyan-400">
             <FlaskConical className="w-4 h-4" />
             <span>Interactive Simulator & Calculator</span>
+            <span className="flex items-center gap-1 ml-2 px-2 py-0.5 rounded bg-emerald-950/60 border border-emerald-700/50 text-emerald-400 text-[10px]">
+              <Cpu className="w-3 h-3" />
+              <span>FMU Co-Simulation Twin</span>
+            </span>
+            {isSimulating && (
+              <span className="flex items-center gap-1 text-cyan-400 text-[10px] animate-pulse">
+                <Loader2 className="w-3 h-3 animate-spin" />
+                <span>Simulating...</span>
+              </span>
+            )}
           </div>
           <h2 className="text-3xl font-extrabold text-white mt-1">Kinetic Sandbox</h2>
           <p className="text-slate-400 text-sm mt-1">
-            Real-time didactic simulation of the 4-pool reaction network (P_matrix → P_sol → P_low → P_loss).
+            Real-time didactic simulation powered by compiled FMI 2.0 Co-Simulation Digital Twin.
           </p>
         </div>
 
@@ -482,10 +531,11 @@ export default function KineticSandboxScreen({ onTransferToRun, onBack }) {
 
               {/* Peak KPI Badge */}
               <div className="flex items-center gap-2 self-start sm:self-auto">
+                {isSimulating && <Loader2 className="w-4 h-4 animate-spin text-cyan-400" />}
                 <div className="text-right">
-                  <span className="text-[10px] font-mono text-slate-400 uppercase">Analytical Peak:</span>
+                  <span className="text-[10px] font-mono text-slate-400 uppercase">FMU Peak Yield:</span>
                   <div className="text-sm font-bold font-mono text-emerald-400">
-                    {(analytics.p_sol_max * 100).toFixed(1)}% @ {analytics.t_peak.toFixed(1)} min
+                    {analytics.p_sol_max ? (analytics.p_sol_max * 100).toFixed(1) : 0}% @ {analytics.t_peak ? analytics.t_peak.toFixed(1) : 0} min
                   </div>
                 </div>
               </div>

@@ -40,9 +40,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from scipy.optimize import minimize
-from pectin.simulator.solver import simulate
-from pectin.chemistry.kinetics import KineticParameters
-from pectin.feedstock.properties import ConditionedFeedstock
 
 # ---------------------------------------------------------------------
 # Paths / DB setup
@@ -398,45 +395,169 @@ app.add_middleware(
 )
 
 
-def calculate_yield(pH: float, T: float, ET: float, LSR: float, C_citric: float = 0.05, d50_um: float = 300.0) -> float:
-    """Uses the canonical mechanistic simulator to predict yield."""
+try:
+    from fmu_runner import simulate_fmu_batch
+except ImportError:
+    simulate_fmu_batch = None
+
+
+class FMUSimulationRequest(BaseModel):
+    temperature_celsius: float = 80.0
+    pH: float = 2.0
+    time_min: float = 120.0
+    C_citric: float = 0.05
+    dry_matter_mass: float = 1.0
+    pectin_mass_0: float = 0.2333
+
+
+class SimPreviewRequest(BaseModel):
+    temp_c: float = 80.0
+    ph: float = 2.0
+    c_citric: float = 0.05
+    time_min: float = 90.0
+    d50_um: float = 300.0
+    num_points: int = 60
+
+
+def calculate_yield(pH: float, T: float, ET: float, LSR: float, C_citric: float = 0.05, d50_um: float = 300.0, use_fmu: bool = True) -> float:
+    """Uses the compiled FMU digital twin to predict yield."""
+    if use_fmu and simulate_fmu_batch is not None:
+        try:
+            fmu_res = simulate_fmu_batch(
+                temperature_celsius=float(T),
+                pH=float(pH),
+                time_min=max(0.1, float(ET)),
+                C_citric=float(C_citric)
+            )
+            return round(max(0.0, min(100.0, fmu_res["final_yield_pct"])), 2)
+        except Exception as e:
+            print(f"FMU evaluation warning: {e}")
+            return 0.0
+
+    print("Warning: FMU digital twin is not available.")
+    return 0.0
+
+
+@app.post("/api/simulation/fmu")
+async def run_fmu_simulation_endpoint(req: FMUSimulationRequest):
+    """API endpoint to execute the compiled FMI 2.0 Co-Simulation Digital Twin."""
+    if simulate_fmu_batch is None:
+        raise HTTPException(status_code=503, detail="FMU digital twin runner not available")
     try:
-        # Default kinetic parameters
-        params = KineticParameters(
-            k_ref_ext=1.0, Ea_ext=60000.0, n_ext=0.0, alpha=0.5,
-            k_ref_hyd=2.0, Ea_hyd=85000.0, n_hyd=1.0,
-            k_ref_deg=0.5, Ea_deg=100000.0, n_deg=1.0,
-            k_ref_de=0.1, Ea_de=50000.0, n_de=0.0
+        res = simulate_fmu_batch(
+            temperature_celsius=req.temperature_celsius,
+            pH=req.pH,
+            time_min=req.time_min,
+            C_citric=req.C_citric,
+            dry_matter_mass=req.dry_matter_mass,
+            pectin_mass_0=req.pectin_mass_0,
         )
-        # Default feedstock properties
-        feedstock = ConditionedFeedstock(
-            dry_matter_mass=1.0,
-            moisture_fraction=0.1,
-            pectin_mass=0.15,
-            GalA_fraction=0.65,
-            DE=0.7,
-            Mw_matrix=200000.0,
-            d50_um=d50_um
-        )
-        
-        # Avoid zero or negative time
-        time_min = max(0.1, float(ET))
-        
-        res = simulate(
-            feedstock=feedstock,
-            temperature_celsius=float(T),
-            pH=float(pH),
-            C_citric=float(C_citric),
-            time_min=time_min,
-            kinetic_params=params
-        )
-        
-        # P_product is absolute recovered mass (kg), divide by pectin_mass to get yield percentage
-        final_yield_pct = (res.P_product / feedstock.pectin_mass) * 100.0
-        return round(max(0.0, min(100.0, final_yield_pct)), 2)
+        return res
     except Exception as e:
-        print(f"Prediction error: {e}")
-        return 0.0
+        raise HTTPException(status_code=500, detail=f"FMU simulation error: {str(e)}")
+
+
+@app.post("/api/sim/preview")
+async def sim_preview_endpoint(req: SimPreviewRequest):
+    """API endpoint for high-fidelity FMU simulation in Kinetic Sandbox."""
+    if simulate_fmu_batch is None:
+        raise HTTPException(status_code=503, detail="FMU digital twin runner not available")
+    try:
+        t_end_min = max(1.0, float(req.time_min))
+        num_pts = max(10, req.num_points)
+        output_interval_s = max(1.0, (t_end_min * 60.0) / num_pts)
+
+        fmu_res = simulate_fmu_batch(
+            temperature_celsius=req.temp_c,
+            pH=req.ph,
+            time_min=t_end_min,
+            C_citric=req.c_citric,
+            output_interval_s=output_interval_s,
+            pectin_mass_0=1.0,
+        )
+
+        times_s = fmu_res["time_points_s"]
+        p_mats = fmu_res["P_matrix_trajectory"]
+        p_sols = fmu_res["P_sol_trajectory"]
+        p_lows = fmu_res["P_lowMW_trajectory"]
+        p_losses = fmu_res["P_loss_trajectory"]
+        de_sols = fmu_res["DE_sol_trajectory"]
+        mw_sols = fmu_res["Mw_sol_trajectory"]
+
+        trajectory = []
+        max_p_sol = 0.0
+        t_peak_min = 10.0
+
+        for i in range(len(times_s)):
+            t_min = round(times_s[i] / 60.0, 1)
+            pm = round(max(0.0, p_mats[i] * 100.0), 2)
+            ps = round(max(0.0, p_sols[i] * 100.0), 2)
+            pl = round(max(0.0, p_lows[i] * 100.0), 2)
+            pls = round(max(0.0, p_losses[i] * 100.0), 2)
+            tot_ext = round(ps + pl, 2)
+            de_val = round(de_sols[i] * 100.0, 1)
+            mw_val = round(mw_sols[i] / 1000.0, 1)
+
+            if ps > max_p_sol:
+                max_p_sol = ps
+                t_peak_min = t_min
+
+            trajectory.append({
+                "time": t_min,
+                "p_matrix": pm,
+                "p_sol": ps,
+                "p_low_mw": pl,
+                "p_loss": pls,
+                "total_extracted": tot_ext,
+                "de_pct": de_val,
+                "mw_kda": mw_val,
+            })
+
+        R = 8.314462
+        T_k = req.temp_c + 273.15
+        T_ref = 353.15
+        pH_ref = 2.0
+        d_ref = 300.0
+        d50 = max(10.0, req.d50_um)
+        phi_d = (d_ref / d50) ** 1.0
+
+        def arrh(k_ref, Ea, n=1.0):
+            arg = (-Ea / R) * (1.0 / T_k - 1.0 / T_ref)
+            arg = max(-50.0, min(50.0, arg))
+            return max(1e-7, k_ref * np.exp(arg) * (10.0 ** (n * (pH_ref - req.ph))))
+
+        k_ext = float(arrh(0.035, 60000.0) * phi_d)
+        k_hyd = float(arrh(0.015, 85000.0))
+        k_deg = float(arrh(0.005, 100000.0))
+        k_de = float(arrh(0.012, 50000.0))
+
+        p_sol_max_fraction = max_p_sol / 100.0
+        analytics = {
+            "t_peak": max(0.1, t_peak_min),
+            "p_sol_max": max(0.0, min(1.0, p_sol_max_fraction)),
+            "selectivity": k_ext / max(1e-7, k_hyd),
+            "final_yield_pct": fmu_res["final_yield_pct"],
+            "final_de_pct": round(fmu_res["final_DE_sol"] * 100.0, 1),
+            "final_mw_kda": round(fmu_res["final_Mw_sol_Da"] / 1000.0, 1),
+        }
+
+        final_state = trajectory[-1] if trajectory else {}
+
+        return {
+            "engine": "FMU (FMI 2.0 Co-Simulation C-Binary)",
+            "trajectory": trajectory,
+            "analytics": analytics,
+            "rates": {
+                "k_ext": k_ext,
+                "k_hyd": k_hyd,
+                "k_deg": k_deg,
+                "k_de": k_de,
+                "phi_d": phi_d,
+            },
+            "finalState": final_state,
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"FMU preview simulation error: {str(e)}")
 
 
 @app.post("/api/reactor-data")
@@ -726,7 +847,7 @@ async def start_campaign(req: CampaignStartRequest = None):
         raise HTTPException(500, "CampaignManager not available")
     
     model_id = req.model_id if req else "v1.3-full"
-    active_campaign = CampaignManager(model_id=model_id)
+    active_campaign = CampaignManager(model_id=model_id, fmu_runner=simulate_fmu_batch)
     return active_campaign.get_status()
 
 
@@ -785,27 +906,22 @@ class RecipeOptimizationRequest(BaseModel):
 
 @app.post("/api/campaign/optimize-recipe")
 async def optimize_recipe(req: RecipeOptimizationRequest):
+    if simulate_fmu_batch is None:
+        raise HTTPException(503, "FMU digital twin runner not available")
     try:
-        from pectin.chemistry.kinetics import calculate_rate_constants
         from pectin.inference.model_registry import MODELS
 
         schema = MODELS.get(req.model_id)
         if not schema:
             schema = MODELS["v2.0-reduced"]
-            
-        active_vec = np.array([
-            float(req.posterior_means.get(p, schema.bounds.get(p, (0.05, 0.05))[0])) 
-            for p in schema.param_names
-        ], dtype=np.float64)
-        params = schema.unpack(active_vec)
 
         best_score = -1e9
         best_recipe = None
-        
-        T_grid = np.linspace(65.0, 95.0, 31)
-        pH_grid = np.linspace(1.8, 3.0, 25)
-        d50_grid = [float(req.target_d50_um)] if req.target_d50_um else [150.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0]
-        
+
+        T_grid = np.linspace(65.0, 95.0, 11)
+        pH_grid = np.linspace(1.8, 3.0, 9)
+        d50_grid = [float(req.target_d50_um)] if req.target_d50_um else [200.0, 300.0, 500.0]
+
         raw_fs = req.downstream_flowsheet or req.route or "hybrid"
         if raw_fs in ["conventional", "conventional_evaporative"]:
             target_fs = DownstreamFlowsheet.CONVENTIONAL_EVAPORATIVE
@@ -816,53 +932,47 @@ async def optimize_recipe(req: RecipeOptimizationRequest):
 
         for T in T_grid:
             for pH in pH_grid:
+                fmu_res = simulate_fmu_batch(
+                    temperature_celsius=float(T),
+                    pH=float(pH),
+                    time_min=float(req.max_time_min),
+                    C_citric=0.05,
+                    pectin_mass_0=1.0,
+                    output_interval_s=60.0,
+                )
+                p_sols = fmu_res["P_sol_trajectory"]
+                times_s = fmu_res["time_points_s"]
+                idx_peak = int(np.argmax(p_sols))
+                t_peak = max(10.0, min(float(times_s[idx_peak] / 60.0), float(req.max_time_min)))
+                p_sol_max = float(p_sols[idx_peak])
+                est_yield_pct = float(fmu_res["final_yield_pct"])
+                est_de = float(fmu_res["final_DE_sol"])
+
                 for d50 in d50_grid:
-                    rates = calculate_rate_constants(
-                        T_kelvin=float(T) + 273.15,
-                        pH=float(pH),
-                        C_citric=0.05,
-                        d50_um=float(d50),
-                        params=params
-                    )
-                    k_ext = max(1e-6, rates.k_ext)
-                    k_hyd = max(1e-6, rates.k_hyd)
-                    k_de = getattr(rates, 'k_de', 0.02)
-
-                    if k_ext > k_hyd:
-                        t_peak = np.log(k_ext / k_hyd) / (k_ext - k_hyd)
-                        p_sol_max = (k_hyd / k_ext) ** (k_hyd / (k_ext - k_hyd))
-                    else:
-                        t_peak = 60.0
-                        p_sol_max = 0.35
-
-                    t_peak = max(10.0, min(float(t_peak), float(req.max_time_min)))
-                    est_yield_pct = float(p_sol_max * 100.0)
-                    est_de = 0.745 * np.exp(-k_de * (t_peak / 60.0))
-
                     if req.objective == "contribution" and EconomicsEngine:
                         costs = CostAssumptions(**(req.cost_assumptions or {}))
                         market = MarketPricing(**(req.market_pricing or {}))
                         engine = EconomicsEngine(costs=costs, market=market)
-                        
+
                         batch_res = engine.evaluate_batch(
                             batch_kg=100.0,
                             yield_kg_per_kg_peel=p_sol_max,
                             flowsheet=target_fs,
                             target_ph=float(pH),
-                            temp_c=float(T)
+                            temp_c=float(T),
                         )
                         score = batch_res.economic_contribution_usd
-                        
+
                         if est_de < req.target_de_min:
                             score -= (req.target_de_min - est_de) * 500.0  # Big penalty for missing DE spec
-                            
+
                     else:
                         # Multi-objective score
                         score = est_yield_pct
                         if est_de < req.target_de_min:
                             score -= (req.target_de_min - est_de) * 150.0
                         score -= 0.04 * (T - 65.0)  # Thermal energy penalty
-                        score -= 0.003 * (300.0 / d50) # Milling energy & filtration penalty for < 200 um
+                        score -= 0.003 * (300.0 / d50)  # Milling energy & filtration penalty
 
                     if score > best_score:
                         best_score = score
@@ -872,11 +982,11 @@ async def optimize_recipe(req: RecipeOptimizationRequest):
                             flowsheet_label = "Zero-Solvent Direct Drying Train (UF/DF Diafiltration)"
                         else:
                             flowsheet_label = "Hybrid Membrane–Solvent Train (UF/DF + 1:1 EtOH)"
-                            
+
                         explanation = (
-                            f"Maximizes net economic contribution (${best_score:.2f}/100kg batch) via {flowsheet_label} at T={round(float(T), 1)}°C, pH={round(float(pH), 2)} while preserving DE >= {round(float(req.target_de_min * 100.0), 1)}%."
+                            f"FMU Digital Twin optimal: Net economic contribution (${best_score:.2f}/100kg batch) via {flowsheet_label} at T={round(float(T), 1)}°C, pH={round(float(pH), 2)} while preserving DE >= {round(float(req.target_de_min * 100.0), 1)}%."
                             if req.objective == "contribution"
-                            else f"Maximizes peak soluble yield ({round(float(est_yield_pct), 1)}%) at t={round(float(t_peak), 1)} min with d50={round(float(d50), 0)} µm while preserving DE >= {round(float(req.target_de_min * 100.0), 1)}%."
+                            else f"FMU Digital Twin optimal: Peak soluble yield ({round(float(est_yield_pct), 1)}%) at t={round(float(t_peak), 1)} min with d50={round(float(d50), 0)} µm while preserving DE >= {round(float(req.target_de_min * 100.0), 1)}%."
                         )
                         best_recipe = {
                             "optimal_temp": round(float(T), 1),
@@ -888,7 +998,7 @@ async def optimize_recipe(req: RecipeOptimizationRequest):
                             "est_quality": f"High Grade (DE {round(float(est_de * 100.0), 1)}%)",
                             "downstream_flowsheet": target_fs.value,
                             "route": target_fs.value,
-                            "explanation": explanation
+                            "explanation": explanation,
                         }
 
         return best_recipe or {

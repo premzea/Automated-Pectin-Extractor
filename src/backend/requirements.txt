@@ -7,4 +7,5 @@ numpy
 pandas
 scipy
 statsmodels
+fmpy>=0.3.31
 -e ../../../pectin-acid-hydrolisis-simulator

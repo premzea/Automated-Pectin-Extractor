@@ -76,6 +76,8 @@ def simulate_fmu_batch(
     yields = [float(y) for y in result["yield_pct"]]
     p_sols = [float(p) for p in result["P_sol"]]
     p_mats = [float(m) for m in result["P_matrix"]]
+    p_lows = [float(l) for l in result["P_lowMW"]]
+    p_losses = [float(ls) for ls in result["P_loss"]]
     mw_sols = [float(mw) for mw in result["Mw_sol"]]
     de_sols = [float(de) for de in result["DE_sol"]]
 
@@ -85,12 +87,17 @@ def simulate_fmu_batch(
         "final_P_product_kg": float(result["P_product"][-1]),
         "final_P_sol_kg": p_sols[-1],
         "final_P_matrix_kg": p_mats[-1],
+        "final_P_lowMW_kg": p_lows[-1],
+        "final_P_loss_kg": p_losses[-1],
         "final_Mw_sol_Da": mw_sols[-1],
         "final_DE_sol": de_sols[-1],
         "mass_balance_check_kg": float(result["P_tot"][-1]),
         "time_points_s": times,
         "yield_trajectory": yields,
         "P_sol_trajectory": p_sols,
+        "P_matrix_trajectory": p_mats,
+        "P_lowMW_trajectory": p_lows,
+        "P_loss_trajectory": p_losses,
         "Mw_sol_trajectory": mw_sols,
         "DE_sol_trajectory": de_sols,
     }
