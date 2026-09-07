@@ -32,8 +32,27 @@ from pydantic import BaseModel
 try:
     from pectin.economics import CostAssumptions, MarketPricing, EconomicsEngine, DownstreamFlowsheet, Route
 except ImportError:
-    # Handle if not installed
     CostAssumptions = MarketPricing = EconomicsEngine = DownstreamFlowsheet = Route = None
+
+try:
+    from pectin.feedstock.mechanical import comminute_fresh_rind, ShreddedRind
+    from pectin.chemistry.kinetics import KineticParameters
+    from pectin.chemistry.uae_kinetics import AcousticKineticsParameters
+    from pectin.sensors.colorimeter import (
+        ColorimetricSoftSensor,
+        ColorimeterMeasurement,
+        ChannelCalibration,
+        COLORIMETER_CHANNELS
+    )
+    from pectin.simulator.uae_simulator import (
+        simulate_uae_run,
+        simulate_paired_uae_comparison
+    )
+except ImportError:
+    comminute_fresh_rind = ShreddedRind = None
+    KineticParameters = AcousticKineticsParameters = None
+    ColorimetricSoftSensor = ColorimeterMeasurement = ChannelCalibration = COLORIMETER_CHANNELS = None
+    simulate_uae_run = simulate_paired_uae_comparison = None
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -139,6 +158,85 @@ def init_db(is_simulated: bool = False) -> None:
             final_mape REAL,
             state_json TEXT,
             economic_contribution REAL
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS uae_runs (
+            run_id TEXT PRIMARY KEY,
+            device_id TEXT NOT NULL,
+            track TEXT DEFAULT 'TRACK_B',
+            is_control INTEGER DEFAULT 0,
+            status TEXT NOT NULL,
+            fresh_wet_mass_g REAL,
+            moisture_fraction REAL,
+            d50_um REAL,
+            c_citric REAL,
+            pH REAL,
+            temperature_c REAL,
+            p_acoustic_w REAL,
+            f_us_khz REAL,
+            v_slurry_l REAL,
+            start_time TEXT NOT NULL,
+            end_time TEXT,
+            yield_apsp REAL,
+            mw_product REAL,
+            de_product REAL,
+            gala_purity REAL,
+            config_json TEXT
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS colorimeter_calibrations (
+            calibration_id TEXT PRIMARY KEY,
+            assay_name TEXT NOT NULL,
+            slope REAL NOT NULL,
+            intercept REAL NOT NULL,
+            primary_wavelength_nm INTEGER NOT NULL,
+            r_squared REAL NOT NULL,
+            valid_absorbance_min REAL DEFAULT 0.05,
+            valid_absorbance_max REAL DEFAULT 1.50,
+            created_at TEXT NOT NULL
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS colorimeter_measurements (
+            measurement_id TEXT PRIMARY KEY,
+            run_id TEXT NOT NULL,
+            aliquot_id TEXT,
+            t_min REAL,
+            carbazole_abs_json TEXT NOT NULL,
+            copper_abs_json TEXT NOT NULL,
+            blank_abs_json TEXT,
+            dilution_factor REAL DEFAULT 1.0,
+            c_gala_g_l REAL,
+            c_pectin_equiv_g_l REAL,
+            purity_index REAL,
+            a_net_515 REAL,
+            a_net_555 REAL,
+            a_net_630 REAL,
+            a_net_680 REAL,
+            is_linear INTEGER,
+            advisory TEXT,
+            timestamp_utc TEXT NOT NULL
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS ftir_calibrations (
+            calibration_id TEXT PRIMARY KEY,
+            peak_ester_cm1 REAL DEFAULT 1740.0,
+            peak_carboxyl_cm1 REAL DEFAULT 1630.0,
+            slope REAL NOT NULL,
+            intercept REAL NOT NULL,
+            r_squared REAL,
+            created_at TEXT NOT NULL
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS viscometer_calibrations (
+            calibration_id TEXT PRIMARY KEY,
+            mark_houwink_k REAL DEFAULT 0.0001,
+            mark_houwink_a REAL DEFAULT 0.75,
+            created_at TEXT NOT NULL
         )
     """)
     # Add columns for existing DBs
@@ -1327,6 +1425,295 @@ async def take_aliquot(req: AliquotRequest):
     conn.commit()
     conn.close()
     return {"status": "recorded", "sample_id": sample_id, "t_aliquot_min": req.t_aliquot_min, "T": round(t_c, 2), "pH": round(ph, 2)}
+
+
+# ---------------------------------------------------------------------
+# Track B: UAE & Colorimetric Soft-Sensor Endpoints
+# ---------------------------------------------------------------------
+
+class ColorimeterCalibrationRequest(BaseModel):
+    assay_name: str
+    slope: float
+    intercept: float = 0.0
+    primary_wavelength_nm: int = 525
+    r_squared: float = 0.998
+    valid_absorbance_min: float = 0.05
+    valid_absorbance_max: float = 1.50
+
+@app.post("/api/colorimeter/calibrations")
+async def save_colorimeter_calibration(req: ColorimeterCalibrationRequest, is_simulated: bool = False):
+    conn = get_db(is_simulated=is_simulated)
+    cal_id = str(uuid.uuid4())
+    ts = datetime.now(timezone.utc).isoformat()
+    conn.execute(
+        """INSERT INTO colorimeter_calibrations
+           (calibration_id, assay_name, slope, intercept, primary_wavelength_nm, r_squared, valid_absorbance_min, valid_absorbance_max, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        (cal_id, req.assay_name, req.slope, req.intercept, req.primary_wavelength_nm, req.r_squared, req.valid_absorbance_min, req.valid_absorbance_max, ts)
+    )
+    conn.commit()
+    conn.close()
+    return {"status": "success", "calibration_id": cal_id, "assay_name": req.assay_name}
+
+@app.get("/api/colorimeter/calibrations")
+async def get_colorimeter_calibrations(is_simulated: bool = False):
+    conn = get_db(is_simulated=is_simulated)
+    rows = conn.execute("SELECT * FROM colorimeter_calibrations ORDER BY created_at DESC").fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
+
+class ColorimeterMeasureRequest(BaseModel):
+    run_id: str
+    aliquot_id: Optional[str] = None
+    t_min: float = 0.0
+    carbazole_absorbance: Dict[int, float]
+    copper_absorbance: Dict[int, float]
+    sample_blank_absorbance: Optional[Dict[int, float]] = None
+    dilution_factor: float = 1.0
+    is_simulated: bool = False
+
+@app.post("/api/colorimeter/measure")
+async def evaluate_colorimeter_measurement(req: ColorimeterMeasureRequest):
+    if not ColorimetricSoftSensor:
+        raise HTTPException(501, "Colorimetric soft sensor engine not available.")
+
+    # Load latest active calibrations from DB if available
+    conn = get_db(is_simulated=req.is_simulated)
+    carb_cal_row = conn.execute(
+        "SELECT * FROM colorimeter_calibrations WHERE assay_name = 'carbazole_GalA' ORDER BY created_at DESC LIMIT 1"
+    ).fetchone()
+    copper_cal_row = conn.execute(
+        "SELECT * FROM colorimeter_calibrations WHERE assay_name = 'copper_chelate_pectin' ORDER BY created_at DESC LIMIT 1"
+    ).fetchone()
+
+    carb_cal = None
+    if carb_cal_row:
+        carb_cal = ChannelCalibration(
+            assay_name=carb_cal_row["assay_name"],
+            slope=carb_cal_row["slope"],
+            intercept=carb_cal_row["intercept"],
+            primary_wavelength_nm=carb_cal_row["primary_wavelength_nm"],
+            r_squared=carb_cal_row["r_squared"],
+            valid_absorbance_min=carb_cal_row["valid_absorbance_min"],
+            valid_absorbance_max=carb_cal_row["valid_absorbance_max"]
+        )
+
+    copper_cal = None
+    if copper_cal_row:
+        copper_cal = ChannelCalibration(
+            assay_name=copper_cal_row["assay_name"],
+            slope=copper_cal_row["slope"],
+            intercept=copper_cal_row["intercept"],
+            primary_wavelength_nm=copper_cal_row["primary_wavelength_nm"],
+            r_squared=copper_cal_row["r_squared"],
+            valid_absorbance_min=copper_cal_row["valid_absorbance_min"],
+            valid_absorbance_max=copper_cal_row["valid_absorbance_max"]
+        )
+
+    sensor = ColorimetricSoftSensor(gala_calibration=carb_cal, pectin_calibration=copper_cal)
+    
+    # Construct measurements
+    carb_meas = ColorimeterMeasurement(
+        channel_absorbance={int(k): float(v) for k, v in req.carbazole_absorbance.items()},
+        dilution_factor=req.dilution_factor
+    )
+    copper_meas = ColorimeterMeasurement(
+        channel_absorbance={int(k): float(v) for k, v in req.copper_absorbance.items()},
+        dilution_factor=req.dilution_factor
+    )
+    blank_meas = None
+    if req.sample_blank_absorbance:
+        blank_meas = ColorimeterMeasurement(
+            channel_absorbance={int(k): float(v) for k, v in req.sample_blank_absorbance.items()},
+            dilution_factor=1.0
+        )
+
+    res = sensor.evaluate(
+        carbazole_developed=carb_meas,
+        copper_developed=copper_meas,
+        sample_blank=blank_meas
+    )
+
+    meas_id = str(uuid.uuid4())
+    ts = datetime.now(timezone.utc).isoformat()
+    conn.execute(
+        """INSERT INTO colorimeter_measurements
+           (measurement_id, run_id, aliquot_id, t_min, carbazole_abs_json, copper_abs_json, blank_abs_json,
+            dilution_factor, c_gala_g_l, c_pectin_equiv_g_l, purity_index, a_net_515, a_net_555, a_net_630, a_net_680,
+            is_linear, advisory, timestamp_utc)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        (meas_id, req.run_id, req.aliquot_id, req.t_min, json.dumps(req.carbazole_absorbance),
+         json.dumps(req.copper_absorbance), json.dumps(req.sample_blank_absorbance or {}),
+         req.dilution_factor, res.C_GalA_g_per_l, res.C_pectin_equiv_g_per_l, res.GalA_purity_index,
+         res.A_net_515, res.A_net_555, res.A_net_630, res.A_net_680,
+         1 if res.is_within_linear_range else 0, res.dilution_advisory, ts)
+    )
+    conn.commit()
+    conn.close()
+
+    return {
+        "measurement_id": meas_id,
+        "run_id": req.run_id,
+        "C_GalA_g_per_l": round(res.C_GalA_g_per_l, 4),
+        "C_pectin_equiv_g_per_l": round(res.C_pectin_equiv_g_per_l, 4),
+        "GalA_purity_index": round(res.GalA_purity_index, 4),
+        "A_net_515": round(res.A_net_515, 4),
+        "A_net_555": round(res.A_net_555, 4),
+        "A_net_630": round(res.A_net_630, 4),
+        "A_net_680": round(res.A_net_680, 4),
+        "turbidity_680": round(res.turbidity_680, 4),
+        "is_within_linear_range": res.is_within_linear_range,
+        "dilution_advisory": res.dilution_advisory,
+        "suggested_dilution_factor": res.suggested_dilution_factor,
+        "warnings": res.warnings
+    }
+
+@app.get("/api/colorimeter/measurements/{run_id}")
+async def get_run_colorimeter_measurements(run_id: str, is_simulated: bool = False):
+    conn = get_db(is_simulated=is_simulated)
+    rows = conn.execute(
+        "SELECT * FROM colorimeter_measurements WHERE run_id = ? ORDER BY t_min ASC, timestamp_utc ASC",
+        (run_id,)
+    ).fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
+
+class UAESimulateRequest(BaseModel):
+    wet_mass_g: float = 500.0
+    moisture_fraction: float = 0.84
+    d50_um: float = 1000.0
+    temperature_celsius: float = 65.0
+    pH: float = 2.2
+    C_citric: float = 0.05
+    time_min: float = 30.0
+    P_acoustic_w: float = 80.0
+    V_slurry_l: float = 2.0
+    f_us_khz: float = 40.0
+    include_matched_control: bool = True
+
+@app.post("/api/uae/simulate")
+async def simulate_uae_endpoint(req: UAESimulateRequest):
+    if not simulate_uae_run or not comminute_fresh_rind:
+        raise HTTPException(501, "UAE simulation modules not available.")
+
+    shredded = comminute_fresh_rind(
+        wet_mass_g=req.wet_mass_g,
+        moisture_fraction=req.moisture_fraction,
+        d50_um=req.d50_um
+    )
+
+    base = KineticParameters(
+        k_ref_ext=0.04, Ea_ext=40000, n_ext=1.0, alpha=1.0,
+        k_ref_hyd=0.015, Ea_hyd=45000, n_hyd=1.0,
+        k_ref_deg=0.005, Ea_deg=55000, n_deg=1.0,
+        k_ref_de=0.02, Ea_de=42000, n_de=1.0, gamma_citric=0.0,
+        beta_mw=1.0
+    )
+    ac_params = AcousticKineticsParameters(base_params=base, f_nominal_khz=req.f_us_khz)
+
+    if req.include_matched_control:
+        comp = simulate_paired_uae_comparison(
+            shredded_rind=shredded,
+            temperature_celsius=req.temperature_celsius,
+            pH=req.pH,
+            C_citric=req.C_citric,
+            time_min=req.time_min,
+            P_acoustic_w=req.P_acoustic_w,
+            V_slurry_l=req.V_slurry_l,
+            acoustic_params=ac_params,
+            f_us_khz=req.f_us_khz
+        )
+        return {
+            "uae": {
+                "yield_apsp": round(comp.uae_result.Y_p, 4),
+                "Mw_product_da": round(comp.uae_result.final_Mw_product, 1),
+                "DE_product": round(comp.uae_result.final_DE_product, 4),
+                "Y_GalA_product": round(comp.uae_result.Y_GalA_product, 4),
+                "Purity_GalA": round(comp.uae_result.Purity_GalA, 4),
+                "rates": {
+                    "k_ext": round(comp.uae_result.rates.k_ext, 5),
+                    "k_hyd": round(comp.uae_result.rates.k_hyd, 5)
+                }
+            },
+            "matched_thermal_control": {
+                "yield_apsp": round(comp.control_result.Y_p, 4),
+                "Mw_product_da": round(comp.control_result.final_Mw_product, 1),
+                "DE_product": round(comp.control_result.final_DE_product, 4),
+                "Y_GalA_product": round(comp.control_result.Y_GalA_product, 4)
+            },
+            "enhancement": {
+                "delta_yield_apsp": round(comp.delta_yield_apsp, 4),
+                "relative_yield_increase_pct": round(comp.relative_yield_increase, 2),
+                "delta_Mw_da": round(comp.delta_Mw, 1),
+                "Mw_retention_ratio": round(comp.Mw_retention_ratio, 4),
+                "power_density_w_per_l": round(comp.acoustic_density_w_per_l, 2)
+            }
+        }
+    else:
+        res = simulate_uae_run(
+            shredded_rind=shredded,
+            temperature_celsius=req.temperature_celsius,
+            pH=req.pH,
+            C_citric=req.C_citric,
+            time_min=req.time_min,
+            P_acoustic_w=req.P_acoustic_w,
+            V_slurry_l=req.V_slurry_l,
+            acoustic_params=ac_params,
+            f_us_khz=req.f_us_khz
+        )
+        return {
+            "yield_apsp": round(res.Y_p, 4),
+            "Mw_product_da": round(res.final_Mw_product, 1),
+            "DE_product": round(res.final_DE_product, 4),
+            "Y_GalA_product": round(res.Y_GalA_product, 4),
+            "Purity_GalA": round(res.Purity_GalA, 4)
+        }
+
+class UAERunRecordRequest(BaseModel):
+    run_id: str
+    device_id: str
+    is_control: bool = False
+    fresh_wet_mass_g: float
+    moisture_fraction: float
+    d50_um: float = 1000.0
+    c_citric: float = 0.05
+    pH: float = 2.2
+    temperature_c: float = 65.0
+    p_acoustic_w: float = 0.0
+    f_us_khz: float = 40.0
+    v_slurry_l: float = 2.0
+    yield_apsp: Optional[float] = None
+    mw_product: Optional[float] = None
+    de_product: Optional[float] = None
+    gala_purity: Optional[float] = None
+    config: dict = {}
+    is_simulated: bool = False
+
+@app.post("/api/uae/runs/record")
+async def record_uae_run(req: UAERunRecordRequest):
+    conn = get_db(is_simulated=req.is_simulated)
+    ts = datetime.now(timezone.utc).isoformat()
+    conn.execute(
+        """INSERT OR REPLACE INTO uae_runs
+           (run_id, device_id, track, is_control, status, fresh_wet_mass_g, moisture_fraction, d50_um,
+            c_citric, pH, temperature_c, p_acoustic_w, f_us_khz, v_slurry_l, start_time,
+            yield_apsp, mw_product, de_product, gala_purity, config_json)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        (req.run_id, req.device_id, "TRACK_B", 1 if req.is_control else 0, "COMPLETED",
+         req.fresh_wet_mass_g, req.moisture_fraction, req.d50_um, req.c_citric, req.pH,
+         req.temperature_c, req.p_acoustic_w, req.f_us_khz, req.v_slurry_l, ts,
+         req.yield_apsp, req.mw_product, req.de_product, req.gala_purity, json.dumps(req.config))
+    )
+    conn.commit()
+    conn.close()
+    return {"status": "success", "run_id": req.run_id, "track": "TRACK_B", "is_control": req.is_control}
+
+@app.get("/api/uae/runs")
+async def list_uae_runs(is_simulated: bool = False):
+    conn = get_db(is_simulated=is_simulated)
+    rows = conn.execute("SELECT * FROM uae_runs ORDER BY start_time DESC").fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
 
 if __name__ == "__main__":
     import uvicorn
