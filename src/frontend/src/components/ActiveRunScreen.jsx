@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Timer, Activity, ShieldAlert, Check, AlertTriangle, FastForward, Sliders } from 'lucide-react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
+import ColorimeterSoftSensorWidget from './ColorimeterSoftSensorWidget';
 
 export default function ActiveRunScreen({ runConfig, onFinishRun, onCancelRun }) {
   const [elapsedSeconds, setElapsedSeconds] = useState(() => {
@@ -398,6 +399,12 @@ export default function ActiveRunScreen({ runConfig, onFinishRun, onCancelRun })
                 </tbody>
              </table>
           </div>
+
+          {/* At-Line Colorimetric Soft-Sensor Widget (Phase 1 Analytical Backbone) */}
+          <ColorimeterSoftSensorWidget 
+            runId={runConfig.runName} 
+            isSimulated={runConfig.isSimulated} 
+          />
         </div>
 
         {/* Sidebar Controls - 4 Cols */}
